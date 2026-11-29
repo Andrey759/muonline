@@ -1123,6 +1123,11 @@ namespace Client.Main.Controls.UI.Game
                 return cached;
             }
 
+            if (MixRecipeDatabase.PersonalMixNames.TryGetValue(mixId, out var personalName))
+            {
+                return personalName;
+            }
+
             string name = System.Enum.GetName(typeof(ChaosMachineMixRequest.ChaosMachineMixType), mixId);
             if (string.IsNullOrWhiteSpace(name))
             {

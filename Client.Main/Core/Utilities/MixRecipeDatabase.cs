@@ -267,8 +267,53 @@ namespace Client.Main.Core.Utilities
                 return new MixDatabaseState { RecipesByType = recipesByType };
             }
 
+            AddPersonalRecipes(recipesByType);
             s_logger?.LogInformation("Loaded mix.bmd recipes: {Counts}", string.Join(",", recipesByType.Select(l => l?.Count ?? 0)));
             return new MixDatabaseState { RecipesByType = recipesByType };
+        }
+
+        // ─────────────────────────── Personal server recipes ───────────────────────────
+
+        /// <summary>Mix id of the personal server's fruit type change: fruit + Jewel of Chaos gives a fruit of another type.</summary>
+        public const int PersonalMixIdFruitTypeChange = 200;
+
+        /// <summary>Names of the personal server's mixes, which the packet enum doesn't know.</summary>
+        public static readonly IReadOnlyDictionary<int, string> PersonalMixNames = new Dictionary<int, string>
+        {
+            [PersonalMixIdFruitTypeChange] = "Fruit Type Change",
+        };
+
+        private const short FruitType = (13 * 512) + 15;
+
+        /// <summary>
+        /// Adds the mixes of the personal server (same numbers, ingredients, chance and zen as its chaos machine
+        /// crafting), so the chaos machine shows them like the mixes from mix.bmd.
+        /// </summary>
+        private static void AddPersonalRecipes(IReadOnlyList<MixRecipe>[] recipesByType)
+        {
+            var sources = new MixRecipeItem[8];
+            sources[0] = new MixRecipeItem(FruitType, FruitType, 0, 255, 0, 255, 0, 255, 1, 1, MixSpecialItem.None);
+            sources[1] = new MixRecipeItem(JewelOfChaosType, JewelOfChaosType, 0, 255, 0, 255, 0, 255, 1, 1, MixSpecialItem.None);
+            var tokens = new MixRateToken[32];
+            tokens[0] = new MixRateToken(MixRateOp.Number, 100);
+
+            var fruitTypeChange = new MixRecipe
+            {
+                MixIndex = 10_000,
+                MixId = PersonalMixIdFruitTypeChange,
+                Width = 1,
+                Height = 1,
+                RequiredZenType = 'A',
+                RequiredZen = 1_000_000,
+                NumRateData = 1,
+                RateTokens = tokens,
+                MaxSuccessRate = 100,
+                Sources = sources,
+                NumSources = 2,
+            };
+
+            int index = (int)MixInventoryType.GoblinNormal;
+            recipesByType[index] = (recipesByType[index] ?? Array.Empty<MixRecipe>()).Append(fruitTypeChange).ToList();
         }
 
         private static MixRecipe ParseRecipe(byte[] data)
