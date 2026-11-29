@@ -222,6 +222,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     MuGame.ScheduleOnMainThread(() =>
                     {
                         var vault = VaultControl.Instance;
+                        vault.ResetTab();
                         vault.Visible = true;
                         vault.BringToFront();
                         var scene = MuGame.Instance?.ActiveScene as GameScene;

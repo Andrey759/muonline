@@ -547,6 +547,24 @@ namespace Client.Main.Networking.Services
                 return 5;
             });
 
+        /// <summary>Shows another tab of the opened vault (0x83/0x50, a packet of the personal OpenMU server).</summary>
+        public Task<bool> SendVaultTabSelectAsync(byte tab)
+            => SendSimplePacketAsync("vault tab select", () =>
+            {
+                var span = GetClearedPacketMemory(5).Span;
+                span[0] = 0xC1; span[1] = 5; span[2] = 0x83; span[3] = 0x50; span[4] = tab;
+                return 5;
+            });
+
+        /// <summary>Moves a vault item of the shown tab to the first free place of another tab (0x83/0x51, personal OpenMU server).</summary>
+        public Task<bool> SendVaultTabMoveItemAsync(byte fromSlot, byte tab)
+            => SendSimplePacketAsync("vault tab item move", () =>
+            {
+                var span = GetClearedPacketMemory(6).Span;
+                span[0] = 0xC1; span[1] = 6; span[2] = 0x83; span[3] = 0x51; span[4] = fromSlot; span[5] = tab;
+                return 6;
+            });
+
         /// <summary>Enters Chaos Castle with the ticket in the given inventory slot (0xAF/0x01).</summary>
         public Task<bool> SendChaosCastleEnterRequestAsync(byte castleLevel, byte ticketSlot)
             => SendSimplePacketAsync("chaos castle enter request", () =>

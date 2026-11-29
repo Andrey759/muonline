@@ -60,7 +60,7 @@ namespace Client.Main.Controls.UI.Game
             : GRID_WIDTH + GRID_PADDING * 2 + WINDOW_MARGIN * 2;
         private static int WINDOW_HEIGHT => IsSeason6
             ? VaultLayout.PanelH
-            : HEADER_HEIGHT + GRID_PADDING + GRID_HEIGHT + ORNATE_FOOTER_GAP + ORNATE_ZEN_HEIGHT + 10 + ORNATE_BUTTON_HEIGHT + 22;
+            : HEADER_HEIGHT + TAB_ROW_HEIGHT + GRID_PADDING + GRID_HEIGHT + ORNATE_FOOTER_GAP + ORNATE_ZEN_HEIGHT + 10 + ORNATE_BUTTON_HEIGHT + 22;
 
         // ═══════════════════════════════════════════════════════════════
         // MODERN DARK THEME
@@ -115,6 +115,14 @@ namespace Client.Main.Controls.UI.Game
         private int _season6Page;
         private bool _pagePreviousHovered;
         private bool _pageNextHovered;
+
+        /// <summary>Vault tabs of the personal OpenMU server; each tab is its own vault of 8x15 slots.</summary>
+        public const int TabCount = 10;
+        private const int TAB_ROW_HEIGHT = 30;
+        private const int TAB_HEIGHT = 24;
+        private int _tab;
+        private int _hoveredTab = -1;
+        private readonly Rectangle[] _tabRects = new Rectangle[TabCount];
 
         private readonly Dictionary<string, Texture2D> _itemTextureCache = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<(InventoryItem item, int width, int height, bool animated), Texture2D> _bmdPreviewCache = new();
@@ -259,12 +267,15 @@ namespace Client.Main.Controls.UI.Game
                     VaultLayout.PageButtonW, VaultLayout.PageButtonH);
                 _pageNextRect = new Rectangle(VaultLayout.PageNextX, VaultLayout.PageY,
                     VaultLayout.PageButtonW, VaultLayout.PageButtonH);
+                // Tabs: one row between the title bar and the page buttons, as wide as the slot card.
+                BuildTabRects(VaultLayout.CardX, VaultLayout.DragBarH + 6, VaultLayout.CardW, 3);
                 return;
             }
 
-            // Modern: title plaque, the slot grid in an ornate well, Zen field, deposit/withdraw buttons.
+            // Modern: title plaque, the tab row, the slot grid in an ornate well, Zen field, deposit/withdraw buttons.
             _headerRect = new Rectangle(0, 0, WINDOW_WIDTH, HEADER_HEIGHT);
-            _gridRect = new Rectangle((WINDOW_WIDTH - GRID_WIDTH) / 2, HEADER_HEIGHT + GRID_PADDING, GRID_WIDTH, GRID_HEIGHT);
+            _gridRect = new Rectangle((WINDOW_WIDTH - GRID_WIDTH) / 2, HEADER_HEIGHT + TAB_ROW_HEIGHT + GRID_PADDING, GRID_WIDTH, GRID_HEIGHT);
+            BuildTabRects(_gridRect.X - 8, HEADER_HEIGHT + 2, GRID_WIDTH + 16, 2);
             _gridFrameRect = new Rectangle(_gridRect.X - 8, _gridRect.Y - 8, _gridRect.Width + 16, _gridRect.Height + 16);
 
             int footerY = _gridRect.Bottom + ORNATE_FOOTER_GAP;
@@ -488,6 +499,7 @@ namespace Client.Main.Controls.UI.Game
                 DrawGridOverlays(spriteBatch);
                 DrawVaultItems(spriteBatch);
                 DrawSeason6PageButtons(spriteBatch);
+                DrawTabs(spriteBatch);
                 DrawCloseButton(spriteBatch);
                 DrawZenButtons(spriteBatch);
                 DrawZenText(spriteBatch);
@@ -865,6 +877,113 @@ namespace Client.Main.Controls.UI.Game
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             spriteBatch.DrawString(_font, label, position, Theme.TextWhite,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        }
+
+        private void BuildTabRects(int x, int y, int width, int gap)
+        {
+            int tabWidth = (width - gap * (TabCount - 1)) / TabCount;
+            int startX = x + (width - (tabWidth * TabCount + gap * (TabCount - 1))) / 2;
+            for (int i = 0; i < TabCount; i++)
+            {
+                _tabRects[i] = new Rectangle(startX + i * (tabWidth + gap), y, tabWidth, TAB_HEIGHT);
+            }
+        }
+
+        private int GetTabAt(Point screenPos)
+        {
+            Point local = ToLayout(screenPos);
+            for (int i = 0; i < TabCount; i++)
+            {
+                if (Translate(_tabRects[i]).Contains(local))
+                    return i;
+            }
+
+            return -1;
+        }
+
+        private void DrawTabs(SpriteBatch spriteBatch)
+        {
+            if (_font == null)
+                return;
+
+            var pixel = GraphicsManager.Instance.Pixel;
+            for (int i = 0; i < TabCount; i++)
+            {
+                Rectangle rect = Translate(_tabRects[i]);
+                bool selected = i == _tab;
+                bool hovered = i == _hoveredTab;
+                bool dropTarget = hovered && !selected && _draggedItem != null;
+                Color background = selected ? Theme.AccentBright * 0.35f
+                    : dropTarget ? Theme.AccentBright * 0.55f
+                    : hovered ? Theme.SlotHover : Theme.SlotBg;
+                spriteBatch.Draw(pixel, rect, background * Alpha);
+                UiDrawHelper.DrawBorder(spriteBatch, rect, (selected || dropTarget ? Theme.AccentBright : Theme.BorderInner) * Alpha, 1);
+
+                string label = (i + 1).ToString();
+                float scale = 0.28f;
+                Vector2 size = _font.MeasureString(label) * scale;
+                Vector2 position = new(rect.X + (rect.Width - size.X) / 2f, rect.Y + (rect.Height - size.Y) / 2f);
+                spriteBatch.DrawString(_font, label, position + Vector2.One, Color.Black * 0.6f * Alpha,
+                    0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+                spriteBatch.DrawString(_font, label, position, (selected ? Theme.AccentBright : Theme.TextWhite) * Alpha,
+                    0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+            }
+        }
+
+        /// <summary>Shows the first tab again; the server opens the vault on its first tab.</summary>
+        public void ResetTab()
+        {
+            _tab = 0;
+            _hoveredTab = -1;
+            _season6Page = 0;
+        }
+
+        private void SelectTab(int tab)
+        {
+            if (tab < 0 || tab >= TabCount || tab == _tab)
+                return;
+
+            Client.Main.Controllers.ItemSounds.PlayMove();
+            _tab = tab;
+            _season6Page = 0;
+            _hoveredItem = null;
+            _hoveredSlot = new Point(-1, -1);
+            _pendingDropSlot = new Point(-1, -1);
+
+            // The server answers with the item list of the tab, which replaces the shown items.
+            _characterState?.ClearVaultItems();
+            var svc = _networkManager?.GetCharacterService();
+            if (svc == null) return;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await svc.SendVaultTabSelectAsync((byte)tab);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Failed to select vault tab {Tab}.", tab);
+                }
+            });
+        }
+
+        /// <summary>Drops the dragged item on another tab: the server puts it to the first free place there.</summary>
+        private void MoveDraggedItemToTab(int tab)
+        {
+            byte fromSlot = (byte)GetServerSlot(_draggedItem, _draggedOriginalSlot);
+            var svc = _networkManager?.GetCharacterService();
+            if (svc == null) return;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await svc.SendVaultTabMoveItemAsync(fromSlot, (byte)tab);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Failed to move a vault item to tab {Tab}.", tab);
+                }
+            });
         }
 
         private void DrawPageButton(SpriteBatch spriteBatch, Rectangle localRect, string label,
@@ -1436,6 +1555,13 @@ namespace Client.Main.Controls.UI.Game
 
             Point mousePos = mouse.Position;
 
+            if (_draggedItem == null && GetTabAt(mousePos) is var clickedTab && clickedTab >= 0)
+            {
+                SelectTab(clickedTab);
+                Scene?.SetMouseInputConsumed();
+                return;
+            }
+
             if (IsSeason6 && _draggedItem == null)
             {
                 if (Translate(_pagePreviousRect).Contains(ToLayout(mousePos)))
@@ -1472,6 +1598,7 @@ namespace Client.Main.Controls.UI.Game
             var mouse = MuGame.Instance.UiMouseState.Position;
             _pagePreviousHovered = IsSeason6 && Translate(_pagePreviousRect).Contains(ToLayout(mouse));
             _pageNextHovered = IsSeason6 && Translate(_pageNextRect).Contains(ToLayout(mouse));
+            _hoveredTab = GetTabAt(mouse);
             var externalDragged = InventoryControl.Instance?.GetDraggedItem();
 
             if (_draggedItem != null)
@@ -1554,6 +1681,18 @@ namespace Client.Main.Controls.UI.Game
         {
             if (_draggedItem == null) return;
             Client.Main.Controllers.ItemSounds.PlayMove();
+
+            int dropTab = GetTabAt(mousePos);
+            if (dropTab >= 0 && dropTab != _tab)
+            {
+                // The item stays here until the server sends the item list of this tab without it.
+                ReturnDraggedItem();
+                MoveDraggedItemToTab(dropTab);
+                _draggedItem = null;
+                _draggedOriginalSlot = new Point(-1, -1);
+                _pendingDropSlot = new Point(-1, -1);
+                return;
+            }
 
             var dropSlot = GetSlotAtScreenPosition(mousePos);
             var inventory = InventoryControl.Instance;
@@ -1774,6 +1913,8 @@ namespace Client.Main.Controls.UI.Game
             _pendingShow = false;
             _warmupComplete = false;
             _season6Page = 0;
+            _tab = 0;
+            _hoveredTab = -1;
         }
 
         public void SetVaultZen(uint amount)
