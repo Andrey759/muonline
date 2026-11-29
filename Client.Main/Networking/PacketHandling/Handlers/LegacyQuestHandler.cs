@@ -207,8 +207,23 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     LegacyQuestReward.QuestRewardType.ComboSkill or
                     LegacyQuestReward.QuestRewardType.CharacterEvolutionSecondToThird;
 
+                // The server changed the class already; mirror it, otherwise the client keeps
+                // showing the old class until the next login. 2nd class sets bit 1, 3rd class bit 0.
+                CharacterClassNumber? evolvedClass = reward.Reward switch
+                {
+                    LegacyQuestReward.QuestRewardType.CharacterEvolutionFirstToSecond => (CharacterClassNumber)((byte)_characterState.Class | 0x02),
+                    LegacyQuestReward.QuestRewardType.CharacterEvolutionSecondToThird => (CharacterClassNumber)((byte)_characterState.Class | 0x01),
+                    _ => null,
+                };
+
                 MuGame.ScheduleOnMainThread(() =>
                 {
+                    if (evolvedClass is { } newClass && System.Enum.IsDefined(newClass) && newClass != _characterState.Class)
+                    {
+                        _characterState.Class = newClass;
+                        _characterState.RaiseEquipmentChanged();
+                    }
+
                     var scene = MuGame.Instance?.ActiveScene as GameScene;
                     scene?.ChatLog?.AddMessage("System", msg, MessageType.System);
                     if (scene?.Hero != null && playRewardSound)
