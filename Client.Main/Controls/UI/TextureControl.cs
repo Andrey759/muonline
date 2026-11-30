@@ -69,7 +69,16 @@ namespace Client.Main.Controls.UI
                 return; // Do not attempt to load if path is invalid
             }
 
-            Texture = await TextureLoader.Instance.PrepareAndGetTexture(TexturePath);
+            // The path can change while the texture loads (e.g. the cursor switches back before its new image is
+            // ready); a finished load of an older path must not replace the texture of the current one.
+            string path = TexturePath;
+            var texture = await TextureLoader.Instance.PrepareAndGetTexture(path);
+            if (!string.Equals(path, TexturePath, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            Texture = texture;
 
             if (Texture == null)
             {

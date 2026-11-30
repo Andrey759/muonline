@@ -808,7 +808,24 @@ namespace Client.Main.Controls.UI.Game
         private bool IsMouseOverDragArea(Point mousePos)
         {
             var header = Translate(new Rectangle(0, 0, ControlSize.X, HEADER_HEIGHT));
-            return header.Contains(mousePos);
+            return header.Contains(mousePos) && IsTopmostUnderMouse();
+        }
+
+        /// <summary>
+        /// Whether this window (or one of its children) is the topmost control under the mouse; a click on the
+        /// inventory above the window's title must not drag or re-align it.
+        /// </summary>
+        private bool IsTopmostUnderMouse()
+        {
+            for (var control = Scene?.MouseHoverControl; control != null; control = control.Parent)
+            {
+                if (control == this)
+                {
+                    return true;
+                }
+            }
+
+            return Scene?.MouseHoverControl == null;
         }
 
         private void HandleMouseInput(Point mousePos, bool leftJustPressed)
@@ -862,7 +879,7 @@ namespace Client.Main.Controls.UI.Game
                 string.Join("; ", _items.Select(i => $"{i.Definition?.Name} g{i.Definition?.Group}/{i.Definition?.Id} +{i.Details.Level} opt{i.Details.OptionLevel} dur{i.Durability} [{Convert.ToHexString(i.RawData)}]")));
             uint cost = _evaluation.RequiredZen;
 
-            string message = $"Proceed with mix?\\nChance: {chance}%\\nCost: {FormatZen(cost)} Zen\\n\\nFailure may destroy items.";
+            string message = $"Proceed with mix?\nChance: {chance}%\nCost: {FormatZen(cost)} Zen\n\nFailure may destroy items.";
 
             RequestDialog.Show(
                 message,

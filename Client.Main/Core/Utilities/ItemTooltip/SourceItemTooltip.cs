@@ -1154,8 +1154,11 @@ public sealed partial class SourceItemTooltip
 
         swprintf(TextNum, "\n"); TextNum++; SkipNum++;
 
-        TextListColor[TextNum] = TEXT_COLOR_DARKRED;
-        swprintf(TextNum, GlobalText[1908]);
+        TextListColor[TextNum] = TEXT_COLOR_BLUE;
+        swprintf(TextNum, "Right-click: add points.");
+        TextNum++;
+        TextListColor[TextNum] = TEXT_COLOR_BLUE;
+        swprintf(TextNum, "Shift+right-click: remove points (take off all items first).");
         TextNum++;
 
         if (ip.Type == ITEM_HELPER + 58)

@@ -630,7 +630,11 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     return Task.CompletedTask;
                 }
                 var update = new ItemDurabilityChanged(packet);
+                bool raised = _characterState.GetInventoryItems().TryGetValue(update.InventorySlot, out var oldData)
+                    && update.Durability > ItemDatabase.GetItemDurability(oldData);
                 _characterState.UpdateItemDurability(update.InventorySlot, update.Durability);
+                if (raised)
+                    Client.Main.Controllers.ItemSounds.OnDurabilityRaised();
                 _logger.LogInformation("Durability updated for slot {Slot}: {Durability}", update.InventorySlot, update.Durability);
             }
             catch (Exception ex)
