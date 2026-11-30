@@ -180,6 +180,7 @@ namespace Client.Main.Controls.UI.Game
         private bool _depositHovered;
         private bool _withdrawHovered;
         private bool _sortHovered;
+        private readonly Client.Main.Controls.UI.Game.Common.SortOrderToggle _sortOrder = new();
         private bool _isZenInputActive;
 
         /// <summary>The amount field reads digits itself while it is active.</summary>
@@ -942,6 +943,7 @@ namespace Client.Main.Controls.UI.Game
         /// <summary>Shows the first tab again; the server opens the vault on its first tab.</summary>
         public void ResetTab()
         {
+            _sortOrder.Reset();
             _tab = 0;
             _hoveredTab = -1;
             _season6Page = 0;
@@ -952,6 +954,7 @@ namespace Client.Main.Controls.UI.Game
             if (tab < 0 || tab >= TabCount || tab == _tab)
                 return;
 
+            _sortOrder.Reset();
             Client.Main.Controllers.ItemSounds.PlayMove();
             _tab = tab;
             _season6Page = 0;
@@ -1272,7 +1275,7 @@ namespace Client.Main.Controls.UI.Game
                 OrnateItemUi.ActionButton(spriteBatch, Translate(_sortButtonRect), "gem_green", "Sort",
                     new WidgetState(Hover: _sortHovered), Alpha, fitLabel: "Withdraw");
                 if (_sortHovered)
-                    OrnateItemUi.Hint(spriteBatch, Translate(_sortButtonRect), "Sort this tab", Alpha);
+                    OrnateItemUi.Hint(spriteBatch, Translate(_sortButtonRect), _sortOrder.Hint, Alpha);
                 return;
             }
 
@@ -2024,11 +2027,12 @@ namespace Client.Main.Controls.UI.Game
             Client.Main.Controllers.ItemSounds.PlayMove();
             var svc = _networkManager?.GetCharacterService();
             if (svc == null) return;
+            bool cheapestFirst = _sortOrder.Next();
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    await svc.SendSortItemsAsync(1);
+                    await svc.SendSortItemsAsync(1, cheapestFirst);
                 }
                 catch (Exception ex)
                 {

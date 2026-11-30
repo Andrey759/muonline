@@ -566,15 +566,15 @@ namespace Client.Main.Networking.Services
             });
 
         /// <summary>
-        /// Sorts the inventory (target 0) or the shown vault tab (target 1); the server answers with the new item list
-        /// (0xF3/0x60, a packet of the personal OpenMU server).
+        /// Sorts the inventory (target 0) or the shown vault tab (target 1), the most valuable or the cheapest items first;
+        /// the server answers with the new item list (0xF3/0x60, a packet of the personal OpenMU server).
         /// </summary>
-        public Task<bool> SendSortItemsAsync(byte target)
+        public Task<bool> SendSortItemsAsync(byte target, bool cheapestFirst)
             => SendSimplePacketAsync("sort items", () =>
             {
-                var span = GetClearedPacketMemory(5).Span;
-                span[0] = 0xC1; span[1] = 5; span[2] = 0xF3; span[3] = 0x60; span[4] = target;
-                return 5;
+                var span = GetClearedPacketMemory(6).Span;
+                span[0] = 0xC1; span[1] = 6; span[2] = 0xF3; span[3] = 0x60; span[4] = target; span[5] = (byte)(cheapestFirst ? 1 : 0);
+                return 6;
             });
 
         /// <summary>Enters Chaos Castle with the ticket in the given inventory slot (0xAF/0x01).</summary>
@@ -1191,7 +1191,7 @@ namespace Client.Main.Networking.Services
         /// <summary>
         /// Sends a consume item request packet to the server (potions, jewels, etc.).
         /// </summary>
-        public async Task SendConsumeItemRequestAsync(byte itemSlot, byte targetSlot = 0)
+        public async Task SendConsumeItemRequestAsync(byte itemSlot, byte targetSlot = 0, ConsumeItemRequest.FruitUsage fruitUsage = ConsumeItemRequest.FruitUsage.AddPoints)
         {
             if (!_connectionManager.IsConnected)
             {
@@ -1205,7 +1205,7 @@ namespace Client.Main.Networking.Services
 
             try
             {
-                await _connectionManager.Connection.SendConsumeItemRequestAsync(itemSlot, targetSlot, default);
+                await _connectionManager.Connection.SendConsumeItemRequestAsync(itemSlot, targetSlot, fruitUsage);
 
                 _logger.LogInformation("Consume item request sent: ItemSlot={ItemSlot}, TargetSlot={TargetSlot}.", itemSlot, targetSlot);
             }
@@ -1990,6 +1990,7 @@ namespace Client.Main.Networking.Services
             }
 
             _logger.LogInformation("Sending RepairItemRequest for slot {Slot}, selfRepair={SelfRepair}...", inventorySlot, isSelfRepair);
+            Client.Main.Controllers.ItemSounds.MarkRepairRequested();
             try
             {
                 await _connectionManager.Connection.SendAsync(() =>

@@ -251,6 +251,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
         private bool _leftFooterHovered;
         private bool _rightFooterHovered;
         private bool _sortFooterHovered;
+        private readonly SortOrderToggle _sortOrder = new();
 
         private bool _isRepairMode;
         private int _repairEnableLevel = 50;
@@ -438,6 +439,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         public void Show()
         {
+            _sortOrder.Reset();
             // Force correct position BEFORE first draw to prevent flash on wrong side
             ForceAlignNow();
             Align = ControlAlign.None; // Prevent auto-realignment
@@ -488,6 +490,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
         public void Hide()
         {
+            _sortOrder.Reset();
             if (_pickedItemRenderer.Item != null)
             {
                 InventoryItem itemToReturn = _pickedItemRenderer.Item;
@@ -1463,7 +1466,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 new WidgetState(Hover: _rightFooterHovered, Selected: _isRepairMode, Disabled: !canRepair), alpha);
 
             if (_sortFooterHovered)
-                OrnateItemUi.Hint(spriteBatch, sortRect, "Sort the inventory", alpha);
+                OrnateItemUi.Hint(spriteBatch, sortRect, _sortOrder.Hint, alpha);
             else if (_leftFooterHovered)
                 OrnateItemUi.Hint(spriteBatch, shopRect, shopOpen ? "Personal Shop (open)" : "Personal Shop", alpha);
             else if (_rightFooterHovered)
@@ -1572,11 +1575,12 @@ namespace Client.Main.Controls.UI.Game.Inventory
             Client.Main.Controllers.ItemSounds.PlayMove();
             var svc = _networkManager?.GetCharacterService();
             if (svc == null) return;
+            bool cheapestFirst = _sortOrder.Next();
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    await svc.SendSortItemsAsync(0);
+                    await svc.SendSortItemsAsync(0, cheapestFirst);
                 }
                 catch (Exception ex)
                 {
@@ -1808,6 +1812,12 @@ namespace Client.Main.Controls.UI.Game.Inventory
                     }
 
                     if (TryUseEventTicket(_hoveredItem))
+                    {
+                        Scene?.SetMouseInputConsumed();
+                        return;
+                    }
+
+                    if (TryUseFruit(_hoveredItem))
                     {
                         Scene?.SetMouseInputConsumed();
                         return;
@@ -2904,7 +2914,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             Rectangle anchor;
             if (_sortFooterHovered)
             {
-                label = "Sort the inventory";
+                label = _sortOrder.Hint;
                 anchor = Translate(_footerSortButtonRect);
             }
             else if (_leftFooterHovered)
@@ -3034,6 +3044,41 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 spriteBatch.DrawString(_font, text, pos, hovered ? Theme.AccentBright : Theme.Accent,
                                        0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             }
+        }
+
+        /// <summary>
+        /// Fruits (13/15): right-click adds stat points of the fruit's stat, Shift+right-click removes points after a confirmation.
+        /// The level of the fruit is the stat: 0 energy, 1 vitality, 2 agility, 3 strength, 4 command.
+        /// </summary>
+        private bool TryUseFruit(InventoryItem item)
+        {
+            if (item?.Definition == null || item.Definition.Group != 13 || item.Definition.Id != 15) return false;
+
+            var service = _networkManager?.GetCharacterService();
+            if (service == null) return true;
+
+            byte slot = (byte)(InventorySlotOffsetConstant + item.GridPosition.Y * Columns + item.GridPosition.X);
+            string stat = item.Details.Level switch { 0 => "Energy", 1 => "Vitality", 2 => "Agility", 3 => "Strength", 4 => "Command", _ => "stat" };
+            var keyboard = MuGame.Instance.Keyboard;
+            bool remove = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+            if (!remove)
+            {
+                SoundController.Instance.PlayBuffer("Sound/pEatApple.wav");
+                _ = service.SendConsumeItemRequestAsync(slot, 0, MUnique.OpenMU.Network.Packets.ClientToServer.ConsumeItemRequest.FruitUsage.AddPoints);
+                return true;
+            }
+
+            RequestDialog.Show(
+                $"Remove 1~9 points of {stat}?\nThe removed points can be spent again.\nTake off all items first.",
+                onAccept: () =>
+                {
+                    SoundController.Instance.PlayBuffer("Sound/pEatApple.wav");
+                    _ = service.SendConsumeItemRequestAsync(slot, 0, MUnique.OpenMU.Network.Packets.ClientToServer.ConsumeItemRequest.FruitUsage.RemovePoints);
+                },
+                onReject: null,
+                acceptText: "Remove",
+                rejectText: "Cancel");
+            return true;
         }
 
         /// <summary>
