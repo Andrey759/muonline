@@ -315,6 +315,28 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
             }
         }
 
+        /// <summary>
+        /// Goes to the character selection when the server logs the character out by itself, e.g. after a reset.
+        /// The network manager already requests the character list; a logout started from this menu handles it itself.
+        /// </summary>
+        public void HandleServerLogout(object sender, LogOutType type)
+        {
+            var net = MuGame.Network;
+            if (type != LogOutType.BackToCharacterSelection || net == null || _characterListHandler != null || _logoutResponseHandler != null)
+            {
+                return;
+            }
+
+            void CharacterListHandler(object s, System.Collections.Generic.List<(string Name, CharacterClassNumber Class, ushort Level, byte[] Appearance)> list)
+            {
+                UnsubscribeCharacterListHandler(net);
+                MuGame.Instance.ChangeScene(new SelectCharacterScene(list, net));
+            }
+
+            _characterListHandler = CharacterListHandler;
+            net.CharacterListReceived += _characterListHandler;
+        }
+
         private void UnsubscribeCharacterListHandler(NetworkManager net)
         {
             if (net != null && _characterListHandler != null)

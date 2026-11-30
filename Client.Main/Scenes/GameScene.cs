@@ -395,6 +395,7 @@ namespace Client.Main.Scenes
             var characterState = MuGame.Network.GetCharacterState();
             _pauseMenu = new PauseMenuControl();
             Controls.Add(_pauseMenu);
+            MuGame.Network.LogoutResponseReceived += _pauseMenu.HandleServerLogout;
 
             _skillSelectionPanel = new Controls.UI.Game.Skills.SkillSelectionPanel();
             Controls.Add(_skillSelectionPanel);
@@ -1498,6 +1499,8 @@ namespace Client.Main.Scenes
             _buffEffectController?.Dispose();
             _buffEffectController = null;
             UiThemeManager.ThemeChanged -= HandleUiThemeChanged;
+            if (MuGame.Network != null && _pauseMenu != null)
+                MuGame.Network.LogoutResponseReceived -= _pauseMenu.HandleServerLogout;
             if (_friendManager != null)
             {
                 _friendManager.FriendRequestReceived -= OnFriendRequestReceived;
