@@ -134,6 +134,7 @@ namespace Client.Main.Controls.UI.Game
         private Rectangle _zenFieldRect;
         private Rectangle _depositButtonRect;
         private Rectangle _withdrawButtonRect;
+        private Rectangle _sortButtonRect;
         private Rectangle _closeButtonRect;
         private Rectangle _pagePreviousRect;
         private Rectangle _pageNextRect;
@@ -178,6 +179,7 @@ namespace Client.Main.Controls.UI.Game
         private bool _zenFieldHovered;
         private bool _depositHovered;
         private bool _withdrawHovered;
+        private bool _sortHovered;
         private bool _isZenInputActive;
 
         /// <summary>The amount field reads digits itself while it is active.</summary>
@@ -261,6 +263,9 @@ namespace Client.Main.Controls.UI.Game
                 _withdrawButtonRect = new Rectangle(
                     VaultLayout.ButtonRowX + VaultLayout.ButtonW + VaultLayout.ButtonGap,
                     VaultLayout.ButtonRowY, VaultLayout.ButtonW, VaultLayout.ButtonH);
+                _sortButtonRect = new Rectangle(
+                    VaultLayout.ButtonRowX + (VaultLayout.ButtonW + VaultLayout.ButtonGap) * 2,
+                    VaultLayout.ButtonRowY, VaultLayout.ButtonW, VaultLayout.ButtonH);
                 _closeButtonRect = new Rectangle(VaultLayout.CloseX, VaultLayout.CloseY,
                     VaultLayout.CloseW, VaultLayout.CloseH);
                 _pagePreviousRect = new Rectangle(VaultLayout.PagePreviousX, VaultLayout.PageY,
@@ -281,10 +286,11 @@ namespace Client.Main.Controls.UI.Game
             int footerY = _gridRect.Bottom + ORNATE_FOOTER_GAP;
             _footerRect = new Rectangle(_gridRect.X, footerY, GRID_WIDTH, ORNATE_ZEN_HEIGHT + 10 + ORNATE_BUTTON_HEIGHT);
             _zenFieldRect = new Rectangle(_gridRect.X, footerY, GRID_WIDTH, ORNATE_ZEN_HEIGHT);
-            int buttonWidth = (GRID_WIDTH - 8) / 2;
+            int buttonWidth = (GRID_WIDTH - 16) / 3;
             int buttonY = _zenFieldRect.Bottom + 10;
             _depositButtonRect = new Rectangle(_gridRect.X, buttonY, buttonWidth, ORNATE_BUTTON_HEIGHT);
             _withdrawButtonRect = new Rectangle(_gridRect.Right - buttonWidth, buttonY, buttonWidth, ORNATE_BUTTON_HEIGHT);
+            _sortButtonRect = new Rectangle(_gridRect.X + buttonWidth + 8, buttonY, buttonWidth, ORNATE_BUTTON_HEIGHT);
             _closeButtonRect = new Rectangle(WINDOW_WIDTH - 46, 12, 32, 32);
             _pagePreviousRect = Rectangle.Empty;
             _pageNextRect = Rectangle.Empty;
@@ -467,6 +473,8 @@ namespace Client.Main.Controls.UI.Game
 
             var wdrRect = Translate(_withdrawButtonRect);
             _withdrawHovered = wdrRect.Contains(mousePos);
+
+            _sortHovered = Translate(_sortButtonRect).Contains(mousePos);
         }
 
         public override void Draw(GameTime gameTime)
@@ -855,6 +863,7 @@ namespace Client.Main.Controls.UI.Game
 
             DrawSeason6Button(spriteBatch, _depositButtonRect, "Deposit", _s6ButtonGold);
             DrawSeason6Button(spriteBatch, _withdrawButtonRect, "Withdraw", _s6ButtonDark);
+            DrawSeason6Button(spriteBatch, _sortButtonRect, "Sort", _s6ButtonDark);
         }
 
         private void DrawSeason6PageButtons(SpriteBatch spriteBatch)
@@ -1260,6 +1269,10 @@ namespace Client.Main.Controls.UI.Game
                     new WidgetState(Hover: _depositHovered, Selected: depositOn), Alpha, fitLabel: "Withdraw");
                 OrnateItemUi.ActionButton(spriteBatch, Translate(_withdrawButtonRect), "zen", "Withdraw",
                     new WidgetState(Hover: _withdrawHovered, Selected: withdrawOn), Alpha, fitLabel: "Withdraw");
+                OrnateItemUi.ActionButton(spriteBatch, Translate(_sortButtonRect), "gem_green", "Sort",
+                    new WidgetState(Hover: _sortHovered), Alpha, fitLabel: "Withdraw");
+                if (_sortHovered)
+                    OrnateItemUi.Hint(spriteBatch, Translate(_sortButtonRect), "Sort this tab", Alpha);
                 return;
             }
 
@@ -2005,6 +2018,25 @@ namespace Client.Main.Controls.UI.Game
             }
         }
 
+        /// <summary>Asks the server to sort the shown tab; it answers with the new item list of the tab.</summary>
+        private void RequestSort()
+        {
+            Client.Main.Controllers.ItemSounds.PlayMove();
+            var svc = _networkManager?.GetCharacterService();
+            if (svc == null) return;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await svc.SendSortItemsAsync(1);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Failed to sort the vault tab.");
+                }
+            });
+        }
+
         private bool HandleZenControlsMouseInput(Point mousePos, bool leftJustPressed)
         {
             if (_draggedItem != null)
@@ -2017,6 +2049,13 @@ namespace Client.Main.Controls.UI.Game
                 if (!leftJustPressed)
                 {
                     return false;
+                }
+
+                if (_sortHovered)
+                {
+                    CancelZenInput();
+                    RequestSort();
+                    return true;
                 }
 
                 if (_depositHovered)
@@ -2043,6 +2082,12 @@ namespace Client.Main.Controls.UI.Game
             if (!leftJustPressed)
             {
                 return false;
+            }
+
+            if (_sortHovered)
+            {
+                RequestSort();
+                return true;
             }
 
             if (_depositHovered)

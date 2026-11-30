@@ -231,6 +231,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
         private Rectangle _closeButtonRect;
         private Rectangle _footerLeftButtonRect;
         private Rectangle _footerRightButtonRect;
+        private Rectangle _footerSortButtonRect;
 
         private InventoryItem _hoveredItem;
         private Point _hoveredSlot = new(-1, -1);
@@ -249,6 +250,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
         private bool _closeHovered;
         private bool _leftFooterHovered;
         private bool _rightFooterHovered;
+        private bool _sortFooterHovered;
 
         private bool _isRepairMode;
         private int _repairEnableLevel = 50;
@@ -987,6 +989,11 @@ namespace Client.Main.Controls.UI.Game.Inventory
                     _footerRightButtonRect.Y,
                     footerButtonSize,
                     footerButtonSize);
+                _footerSortButtonRect = new Rectangle(
+                    _footerLeftButtonRect.X - footerButtonSize - 10,
+                    _footerRightButtonRect.Y,
+                    footerButtonSize,
+                    footerButtonSize);
                 _beamRect = Rectangle.Empty;
                 return;
             }
@@ -1029,11 +1036,12 @@ namespace Client.Main.Controls.UI.Game.Inventory
             _zenFieldRect = new Rectangle(_footerRect.X, _footerRect.Y + 10, 112, 30);
             _zenIconRect = Rectangle.Empty;
 
-            // Buttons: close in the header, personal shop and repair as labelled buttons in the footer
+            // Buttons: close in the header, sort, personal shop and repair as labelled buttons in the footer
             _closeButtonRect = new Rectangle(WINDOW_WIDTH - 50, 14, 32, 32);
-            const int buttonWidth = 124, buttonHeight = 32;
+            const int buttonWidth = 80, buttonHeight = 32;
             _footerRightButtonRect = new Rectangle(_footerRect.Right - buttonWidth, _footerRect.Y + 9, buttonWidth, buttonHeight);
             _footerLeftButtonRect = new Rectangle(_footerRightButtonRect.X - buttonWidth - 6, _footerRect.Y + 9, buttonWidth, buttonHeight);
+            _footerSortButtonRect = new Rectangle(_footerLeftButtonRect.X - buttonWidth - 6, _footerRect.Y + 9, buttonWidth, buttonHeight);
 
             // Beam rect not used in new design
             _beamRect = Rectangle.Empty;
@@ -1448,11 +1456,15 @@ namespace Client.Main.Controls.UI.Game.Inventory
 
             Rectangle shopRect = Translate(_footerLeftButtonRect);
             Rectangle repairRect = Translate(_footerRightButtonRect);
-            OrnateItemUi.ActionButton(spriteBatch, shopRect, "shop", "Shop", new WidgetState(Hover: _leftFooterHovered, Selected: shopOpen), alpha);
+            Rectangle sortRect = Translate(_footerSortButtonRect);
+            OrnateItemUi.ActionButton(spriteBatch, sortRect, "gem_green", "Sort", new WidgetState(Hover: _sortFooterHovered), alpha, fitLabel: "Repair");
+            OrnateItemUi.ActionButton(spriteBatch, shopRect, "shop", "Shop", new WidgetState(Hover: _leftFooterHovered, Selected: shopOpen), alpha, fitLabel: "Repair");
             OrnateItemUi.ActionButton(spriteBatch, repairRect, "repair", "Repair",
                 new WidgetState(Hover: _rightFooterHovered, Selected: _isRepairMode, Disabled: !canRepair), alpha);
 
-            if (_leftFooterHovered)
+            if (_sortFooterHovered)
+                OrnateItemUi.Hint(spriteBatch, sortRect, "Sort the inventory", alpha);
+            else if (_leftFooterHovered)
                 OrnateItemUi.Hint(spriteBatch, shopRect, shopOpen ? "Personal Shop (open)" : "Personal Shop", alpha);
             else if (_rightFooterHovered)
                 OrnateItemUi.Hint(spriteBatch, repairRect,
@@ -1551,6 +1563,28 @@ namespace Client.Main.Controls.UI.Game.Inventory
             return new Dictionary<byte, byte[]>(_networkManager.GetCharacterState().GetInventoryItems());
         }
 
+        /// <summary>Asks the server to sort the inventory; it answers with the whole new inventory.</summary>
+        private void RequestSort()
+        {
+            if (_pickedItemRenderer.Item != null)
+                return;
+
+            Client.Main.Controllers.ItemSounds.PlayMove();
+            var svc = _networkManager?.GetCharacterService();
+            if (svc == null) return;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await svc.SendSortItemsAsync(0);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Failed to sort the inventory.");
+                }
+            });
+        }
+
         private void UpdateChromeHover(Point mousePos)
         {
             mousePos = PointerForHitTest(mousePos);
@@ -1561,6 +1595,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             _closeHovered = closeRect.Contains(mousePos);
             _leftFooterHovered = leftRect.Contains(mousePos);
             _rightFooterHovered = rightRect.Contains(mousePos);
+            _sortFooterHovered = Translate(_footerSortButtonRect).Contains(mousePos);
         }
 
         private bool HandleChromeClick()
@@ -1584,6 +1619,12 @@ namespace Client.Main.Controls.UI.Game.Inventory
             if (_rightFooterHovered)
             {
                 ToggleRepairMode();
+                return true;
+            }
+
+            if (_sortFooterHovered)
+            {
+                RequestSort();
                 return true;
             }
 
@@ -2831,6 +2872,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             }
 
             DrawSeason6Button(spriteBatch, _footerLeftButtonRect, "$", _leftFooterHovered, _s6ButtonDark);
+            DrawSeason6Button(spriteBatch, _footerSortButtonRect, "S", _sortFooterHovered, _s6ButtonDark);
             DrawShopButtonState(spriteBatch);
             string buttonText = (_networkManager?.GetCharacterState()?.Level >= _repairEnableLevel) ? "R" : "+";
             DrawSeason6Button(spriteBatch, _footerRightButtonRect, buttonText, _rightFooterHovered, _s6ButtonGold);
@@ -2856,11 +2898,16 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 spriteBatch.Draw(pixel, new Rectangle(shopRect.Right - 7, shopRect.Y + 2, 5, 5), Theme.Success * Alpha);
             }
 
-            if (_font == null || (!_leftFooterHovered && !_rightFooterHovered)) return;
+            if (_font == null || (!_leftFooterHovered && !_rightFooterHovered && !_sortFooterHovered)) return;
 
             string label;
             Rectangle anchor;
-            if (_leftFooterHovered)
+            if (_sortFooterHovered)
+            {
+                label = "Sort the inventory";
+                anchor = Translate(_footerSortButtonRect);
+            }
+            else if (_leftFooterHovered)
             {
                 bool open = _networkManager?.GetCharacterState()?.IsPlayerShopOpen == true;
                 label = open ? "Personal Shop (open)" : "Personal Shop";
