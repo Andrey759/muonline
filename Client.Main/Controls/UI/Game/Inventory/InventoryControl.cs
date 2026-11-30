@@ -3069,7 +3069,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             }
 
             RequestDialog.Show(
-                $"Remove 1~9 points of {stat}?\nThe removed points can be spent again.\nTake off all items first.",
+                $"Remove 50 points of {stat}?\nThe removed points can be spent again.\nTake off all items first.",
                 onAccept: () =>
                 {
                     SoundController.Instance.PlayBuffer("Sound/pEatApple.wav");

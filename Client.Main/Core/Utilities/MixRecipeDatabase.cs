@@ -153,7 +153,7 @@ namespace Client.Main.Core.Utilities
             long bestSlack = long.MaxValue;
             foreach (var recipe in recipes)
             {
-                if (IsExcludedByChaosWeapon(recipe, mixItems))
+                if (IsExcludedByChaosWeapon(recipe, mixItems) || IsIncompleteFruitSet(recipe, mixItems))
                 {
                     continue;
                 }
@@ -176,6 +176,11 @@ namespace Client.Main.Core.Utilities
                 CheckRecipeSub(best, mixItems, out var evalState);
                 var successRate = CalcMixRate(best, mixItems, evalState);
                 var requiredZen = CalcRequiredZen(best, successRate);
+                if (best.MixId == FruitMixId)
+                {
+                    requiredZen *= (uint)Math.Max(1, CountOf(mixItems, JewelOfCreationType));
+                }
+
                 return new ChaosMixEvaluation
                 {
                     CurrentRecipe = best,
@@ -382,6 +387,23 @@ namespace Client.Main.Core.Utilities
             }
 
             int numSources = br.ReadInt32();
+
+            if (recipe.MixId == FruitMixId)
+            {
+                // This server mixes several fruits at once (a Jewel of Creation and a Jewel of Chaos per fruit) and
+                // takes further Jewels of Chaos for a higher chance (see CalcMixRate).
+                for (int i = 0; i < sources.Length; i++)
+                {
+                    if (sources[i].TypeMin == JewelOfCreationType && sources[i].TypeMax == JewelOfCreationType)
+                    {
+                        sources[i] = sources[i] with { CountMax = MaxFruitSets };
+                    }
+                    else if (sources[i].TypeMin == JewelOfChaosType && sources[i].TypeMax == JewelOfChaosType)
+                    {
+                        sources[i] = sources[i] with { CountMax = MaxFruitSets * 2 };
+                    }
+                }
+            }
 
             if (s_upgradeBaseRates.ContainsKey(recipe.MixId))
             {
@@ -634,10 +656,24 @@ namespace Client.Main.Core.Utilities
         };
 
         private const short JewelOfChaosType = (12 * 512) + 15;
+        private const short JewelOfCreationType = (14 * 512) + 22;
+
+        /// <summary>Mix id of the fruit mix; the personal server mixes up to this many fruits at once.</summary>
+        private const int FruitMixId = 6;
+        private const int MaxFruitSets = 16;
+        private const int FruitBaseRate = 90;
         private const int MaxChaosJewelsForUpgrade = 10;
 
         private static int CalcMixRate(MixRecipe recipe, List<MixItem> mixItems, MixEvalState state)
         {
+            if (recipe.MixId == FruitMixId)
+            {
+                // Server: 90 % + 10 % per Jewel of Chaos beyond one per fruit + 1 % per Talisman of Luck.
+                int extraChaos = Math.Max(0, CountOf(mixItems, JewelOfChaosType) - CountOf(mixItems, JewelOfCreationType));
+                int charms = mixItems.Where(i => i.IsCharmItem).Sum(i => i.Count);
+                return Math.Clamp(FruitBaseRate + 10 * extraChaos + charms, 0, 100);
+            }
+
             if (s_upgradeBaseRates.TryGetValue(recipe.MixId, out var upgradeRate))
             {
                 int chaosJewels = mixItems.Where(i => i.Type == JewelOfChaosType).Sum(i => i.Count);
@@ -838,6 +874,12 @@ namespace Client.Main.Core.Utilities
         /// A chaos weapon selects the mix by the jewels besides it, like the server: without Bless and Soul it's the
         /// first wings, with them a level upgrade. It's never the material of a new chaos weapon.
         /// </summary>
+        private static int CountOf(List<MixItem> mixItems, short type) => mixItems.Where(i => i.Type == type).Sum(i => i.Count);
+
+        /// <summary>The fruit mix needs a Jewel of Chaos for each Jewel of Creation (one fruit each).</summary>
+        private static bool IsIncompleteFruitSet(MixRecipe recipe, List<MixItem> mixItems)
+            => recipe.MixId == FruitMixId && CountOf(mixItems, JewelOfChaosType) < CountOf(mixItems, JewelOfCreationType);
+
         private static bool IsExcludedByChaosWeapon(MixRecipe recipe, List<MixItem> mixItems)
         {
             if (!mixItems.Any(m => IsChaosWeapon(m.Type)))

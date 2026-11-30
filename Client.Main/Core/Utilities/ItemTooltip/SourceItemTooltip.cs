@@ -1154,11 +1154,8 @@ public sealed partial class SourceItemTooltip
 
         swprintf(TextNum, "\n"); TextNum++; SkipNum++;
 
-        TextListColor[TextNum] = TEXT_COLOR_BLUE;
-        swprintf(TextNum, "Right-click: add points.");
-        TextNum++;
-        TextListColor[TextNum] = TEXT_COLOR_BLUE;
-        swprintf(TextNum, "Shift+right-click: remove points (take off all items first).");
+        TextListColor[TextNum] = TEXT_COLOR_DARKRED;
+        swprintf(TextNum, GlobalText[1908]);
         TextNum++;
 
         if (ip.Type == ITEM_HELPER + 58)
@@ -2591,28 +2588,25 @@ public sealed partial class SourceItemTooltip
 
     else if (ip.Type == ITEM_FRUITS)
     {
+        // Personal server (FruitConsumeHandlerPlugIn): a fruit adds exactly 10 points and removes exactly 50;
+        // only removing needs all items taken off.
+        string fruitStat = Level switch { 0 => "Energy", 1 => "Vitality", 2 => "Agility", 3 => "Strength", 4 => "Command", _ => "stat" };
         TextListColor[TextNum] = TEXT_COLOR_WHITE;
-        switch (Level)
-        {
-        case 0:swprintf(TextNum, "%s %s", GlobalText[168], GlobalText[636]); break;
-        case 1:swprintf(TextNum, "%s %s", GlobalText[169], GlobalText[636]); break;
-        case 2:swprintf(TextNum, "%s %s", GlobalText[167], GlobalText[636]); break;
-        case 3:swprintf(TextNum, "%s %s", GlobalText[166], GlobalText[636]); break;
-        case 4:swprintf(TextNum, "%s %s", GlobalText[1900], GlobalText[636]); break;
-        }
+        swprintf(TextNum, $"Right-click: adds 10 {fruitStat} points.");
         TextNum++;
         TextListColor[TextNum] = TEXT_COLOR_WHITE;
-        switch (Level)
-        {
-        case 0:swprintf(TextNum, "%s %s", GlobalText[168], GlobalText[1910]); break;
-        case 1:swprintf(TextNum, "%s %s", GlobalText[169], GlobalText[1910]); break;
-        case 2:swprintf(TextNum, "%s %s", GlobalText[167], GlobalText[1910]); break;
-        case 3:swprintf(TextNum, "%s %s", GlobalText[166], GlobalText[1910]); break;
-        case 4:swprintf(TextNum, "%s %s", GlobalText[1900], GlobalText[1910]); break;
-        }
+        swprintf(TextNum, $"Shift+right-click: removes 50 {fruitStat} points.");
         TextNum++;
-        TextListColor[TextNum] = TEXT_COLOR_DARKRED;
-        swprintf(TextNum, GlobalText[1908]);
+        TextListColor[TextNum] = TEXT_COLOR_WHITE;
+        swprintf(TextNum, "Removing needs all items taken off.");
+
+        var fruitState = Context.Character ?? MuGame.Network?.GetCharacterState();
+        if (fruitState != null && fruitState.MaxFruitPoints > 0)
+        {
+            TextNum++;
+            TextListColor[TextNum] = TEXT_COLOR_BLUE;
+            swprintf(TextNum, $"Fruit points: +{fruitState.UsedFruitPoints}/{fruitState.MaxFruitPoints}, -{fruitState.UsedNegativeFruitPoints}/{fruitState.MaxNegativeFruitPoints}");
+        }
 
         if (Level == 4)
         {
