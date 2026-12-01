@@ -134,7 +134,47 @@ namespace Client.Main.Core.Utilities
                 Console.WriteLine($"Error while loading 'items.bmd': {ex}");
             }
 
+            AddMissingPackedJewels(data);
             return data;
+        }
+
+        /// <summary>
+        /// Lahap's packed jewels (group 12; packed number, single jewel, name). The item data of the client doesn't
+        /// contain them, so without a definition they were shown as an unknown item of type 0/0, and no chaos machine mix
+        /// took them (3rd wings, Add Luck).
+        /// </summary>
+        private static readonly (short Pack, byte Group, short Single, string Name)[] PackedJewels =
+        {
+            (30, 14, 13, "Packed Jewel of Bless"),
+            (31, 14, 14, "Packed Jewel of Soul"),
+            (136, 14, 16, "Packed Jewel of Life"),
+            (137, 14, 22, "Packed Jewel of Creation"),
+            (138, 14, 31, "Packed Jewel of Guardian"),
+            (139, 14, 41, "Packed Gemstone"),
+            (140, 14, 42, "Packed Jewel of Harmony"),
+            (141, 12, 15, "Packed Jewel of Chaos"),
+            (142, 14, 43, "Packed Lower Refine Stone"),
+            (143, 14, 44, "Packed Higher Refine Stone"),
+        };
+
+        /// <summary>Adds the packed jewels which the item data lacks, with the size and model of their single jewel.</summary>
+        private static void AddMissingPackedJewels(Dictionary<(byte, short), ItemDefinition> data)
+        {
+            foreach (var (pack, group, single, name) in PackedJewels)
+            {
+                if (data.ContainsKey((12, pack)) || !data.TryGetValue((group, single), out var jewel))
+                {
+                    continue;
+                }
+
+                data[(12, pack)] = new ItemDefinition(pack, name, jewel.Width, jewel.Height, jewel.TexturePath)
+                {
+                    Group = 12,
+                    BaseDurability = jewel.BaseDurability,
+                    MagicDurability = jewel.MagicDurability,
+                    DropLevel = jewel.DropLevel,
+                };
+            }
         }
 
         #region Public API ------------------------------------------------------

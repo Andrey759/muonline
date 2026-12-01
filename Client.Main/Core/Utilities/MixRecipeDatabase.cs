@@ -153,7 +153,7 @@ namespace Client.Main.Core.Utilities
             long bestSlack = long.MaxValue;
             foreach (var recipe in recipes)
             {
-                if (IsExcludedByChaosWeapon(recipe, mixItems) || IsIncompleteFruitSet(recipe, mixItems))
+                if (IsExcludedByChaosWeapon(recipe, mixItems) || IsIncompleteFruitSet(recipe, mixItems) || IsLuckForLuckyItem(recipe, mixItems))
                 {
                     continue;
                 }
@@ -282,13 +282,51 @@ namespace Client.Main.Core.Utilities
         /// <summary>Mix id of the personal server's fruit type change: fruit + Jewel of Chaos gives a fruit of another type.</summary>
         public const int PersonalMixIdFruitTypeChange = 200;
 
+        /// <summary>Mix id of the personal server's change of the regular option type of wings (Jewel of Life + Jewel of Chaos).</summary>
+        public const int PersonalMixIdWingOptionChange = 201;
+
+        /// <summary>Mix id of the personal server's change of the excellent option of wings (Jewel of Creation + Jewel of Chaos).</summary>
+        public const int PersonalMixIdWingExcellentOptionChange = 202;
+
+        /// <summary>Mix id of the personal server's mix which adds luck to an item.</summary>
+        public const int PersonalMixIdAddLuck = 203;
+
         /// <summary>Names of the personal server's mixes, which the packet enum doesn't know.</summary>
         public static readonly IReadOnlyDictionary<int, string> PersonalMixNames = new Dictionary<int, string>
         {
             [PersonalMixIdFruitTypeChange] = "Fruit Type Change",
+            [PersonalMixIdWingOptionChange] = "Wing Option Change",
+            [PersonalMixIdWingExcellentOptionChange] = "Wing Excellent Option Change",
+            [PersonalMixIdAddLuck] = "Add Luck",
         };
 
         private const short FruitType = (13 * 512) + 15;
+        private const short JewelOfLifeType = (14 * 512) + 16;
+        private const short PackedJewelOfBlessType = (12 * 512) + 30;
+        private const short PackedJewelOfSoulType = (12 * 512) + 31;
+
+        /// <summary>The 2nd and 3rd wings and the Cape of Fighter, which have several types of the regular option.</summary>
+        private static readonly (short Min, short Max)[] s_wingsWithOptionTypes =
+        {
+            ((12 * 512) + 3, (12 * 512) + 6),
+            ((12 * 512) + 36, (12 * 512) + 40),
+            ((12 * 512) + 42, (12 * 512) + 43),
+            ((12 * 512) + 49, (12 * 512) + 50),
+        };
+
+        /// <summary>The wings with excellent wing options: the ones above and the Cape of Lord.</summary>
+        private static readonly (short Min, short Max)[] s_wingsWithExcellentOptions =
+            s_wingsWithOptionTypes.Append(((short)((13 * 512) + 30), (short)((13 * 512) + 30))).ToArray();
+
+        /// <summary>The items which can get luck: equipment and all wings (the small wings have no options).</summary>
+        private static readonly (short Min, short Max)[] s_itemsWithLuck =
+        {
+            (0, (11 * 512) + 511),
+            ((12 * 512) + 0, (12 * 512) + 6),
+            ((12 * 512) + 36, (12 * 512) + 43),
+            ((12 * 512) + 49, (12 * 512) + 50),
+            ((13 * 512) + 30, (13 * 512) + 30),
+        };
 
         /// <summary>
         /// Adds the mixes of the personal server (same numbers, ingredients, chance and zen as its chaos machine
@@ -296,30 +334,75 @@ namespace Client.Main.Core.Utilities
         /// </summary>
         private static void AddPersonalRecipes(IReadOnlyList<MixRecipe>[] recipesByType)
         {
+            var recipes = new List<MixRecipe>
+            {
+                CreatePersonalRecipe(10_000, PersonalMixIdFruitTypeChange, 1_000_000, One(FruitType), One(JewelOfChaosType)),
+            };
+
+            foreach (var (min, max) in s_wingsWithOptionTypes)
+            {
+                // The wings need a regular option (option +4 or more), its type changes and its level stays.
+                var wings = new MixRecipeItem(min, max, 0, 15, 4, 255, 0, 255, 1, 1, MixSpecialItem.None);
+                recipes.Add(CreatePersonalRecipe(10_000 + recipes.Count, PersonalMixIdWingOptionChange, 5_000_000, wings, One(JewelOfLifeType), One(JewelOfChaosType)));
+            }
+
+            foreach (var (min, max) in s_wingsWithExcellentOptions)
+            {
+                var wings = new MixRecipeItem(min, max, 0, 15, 0, 255, 0, 255, 1, 1, MixSpecialItem.None);
+                recipes.Add(CreatePersonalRecipe(10_000 + recipes.Count, PersonalMixIdWingExcellentOptionChange, 10_000_000, wings, One(JewelOfCreationType), One(JewelOfChaosType)));
+            }
+
+            foreach (var (min, max) in s_itemsWithLuck)
+            {
+                // Packed jewels of level 0 are 10 jewels.
+                var item = new MixRecipeItem(min, max, 0, 15, 0, 255, 0, 255, 1, 1, MixSpecialItem.None);
+                var packedBless = One(PackedJewelOfBlessType) with { LevelMax = 0 };
+                var packedSoul = One(PackedJewelOfSoulType) with { LevelMax = 0 };
+                recipes.Add(CreatePersonalRecipe(10_000 + recipes.Count, PersonalMixIdAddLuck, 10_000_000, item, packedBless, packedSoul, One(JewelOfLifeType), One(JewelOfCreationType), One(JewelOfChaosType)));
+            }
+
+            int index = (int)MixInventoryType.GoblinNormal;
+            recipesByType[index] = (recipesByType[index] ?? Array.Empty<MixRecipe>()).Concat(recipes).ToList();
+        }
+
+        private static MixRecipeItem One(short type) => new(type, type, 0, 255, 0, 255, 0, 255, 1, 1, MixSpecialItem.None);
+
+        /// <summary>Creates a mix of the personal server which always succeeds and costs a fixed amount of zen.</summary>
+        private static MixRecipe CreatePersonalRecipe(int mixIndex, int mixId, uint zen, params MixRecipeItem[] ingredients)
+        {
             var sources = new MixRecipeItem[8];
-            sources[0] = new MixRecipeItem(FruitType, FruitType, 0, 255, 0, 255, 0, 255, 1, 1, MixSpecialItem.None);
-            sources[1] = new MixRecipeItem(JewelOfChaosType, JewelOfChaosType, 0, 255, 0, 255, 0, 255, 1, 1, MixSpecialItem.None);
+            Array.Copy(ingredients, sources, ingredients.Length);
             var tokens = new MixRateToken[32];
             tokens[0] = new MixRateToken(MixRateOp.Number, 100);
 
-            var fruitTypeChange = new MixRecipe
+            return new MixRecipe
             {
-                MixIndex = 10_000,
-                MixId = PersonalMixIdFruitTypeChange,
+                MixIndex = mixIndex,
+                MixId = mixId,
                 Width = 1,
                 Height = 1,
                 RequiredZenType = 'A',
-                RequiredZen = 1_000_000,
+                RequiredZen = zen,
                 NumRateData = 1,
                 RateTokens = tokens,
                 MaxSuccessRate = 100,
                 Sources = sources,
-                NumSources = 2,
+                NumSources = ingredients.Length,
             };
-
-            int index = (int)MixInventoryType.GoblinNormal;
-            recipesByType[index] = (recipesByType[index] ?? Array.Empty<MixRecipe>()).Append(fruitTypeChange).ToList();
         }
+
+        /// <summary>
+        /// The wings mixes of the personal server (mix id → cap, and a divisor of the rate formula in mix.bmd with its
+        /// new value): all of them can reach 100 %, the ancient items of the 3rd wings stage 1 count 1 % per 100,000
+        /// of their price (mix.bmd: 300,000), the excellent items of stage 2 1 % per 2,000,000 (mix.bmd: 3,000,000).
+        /// </summary>
+        private static readonly Dictionary<int, (int MaxRate, float OldDivisor, float NewDivisor)> s_wingMixes = new()
+        {
+            [7] = (100, 0, 0),
+            [24] = (100, 0, 0),
+            [38] = (100, 300_000, 100_000),
+            [39] = (100, 3_000_000, 2_000_000),
+        };
 
         private static MixRecipe ParseRecipe(byte[] data)
         {
@@ -406,6 +489,18 @@ namespace Client.Main.Core.Utilities
                 }
             }
 
+            if (s_wingMixes.TryGetValue(recipe.MixId, out var wingMix))
+            {
+                maxSuccessRate = wingMix.MaxRate;
+                for (int i = 0; i < tokens.Length; i++)
+                {
+                    if (wingMix.OldDivisor > 0 && tokens[i].Op == MixRateOp.Number && tokens[i].Value == wingMix.OldDivisor)
+                    {
+                        tokens[i] = tokens[i] with { Value = wingMix.NewDivisor };
+                    }
+                }
+            }
+
             if (s_upgradeBaseRates.ContainsKey(recipe.MixId))
             {
                 // This server allows several Jewels of Chaos for the +10 to +15 upgrades (see CalcMixRate).
@@ -434,12 +529,14 @@ namespace Client.Main.Core.Utilities
         private sealed class MixEvalState
         {
             public bool FindLuck;
-            public uint TotalItemValue;
-            public uint ExcellentItemValue;
-            public uint EquipmentItemValue;
-            public uint WingItemValue;
-            public uint SetItemValue;
-            public uint TotalNonJewelItemValue;
+
+            // Sums of item prices: a few highly upgraded items are worth more than uint.MaxValue together.
+            public ulong TotalItemValue;
+            public ulong ExcellentItemValue;
+            public ulong EquipmentItemValue;
+            public ulong WingItemValue;
+            public ulong SetItemValue;
+            public ulong TotalNonJewelItemValue;
             public int FirstItemLevel;
         }
 
@@ -878,6 +975,10 @@ namespace Client.Main.Core.Utilities
         /// <summary>The fruit mix needs a Jewel of Chaos for each Jewel of Creation (one fruit each).</summary>
         private static bool IsIncompleteFruitSet(MixRecipe recipe, List<MixItem> mixItems)
             => recipe.MixId == FruitMixId && CountOf(mixItems, JewelOfChaosType) < CountOf(mixItems, JewelOfCreationType);
+
+        /// <summary>The mix which adds luck doesn't take an item which has luck already.</summary>
+        private static bool IsLuckForLuckyItem(MixRecipe recipe, List<MixItem> mixItems)
+            => recipe.MixId == PersonalMixIdAddLuck && mixItems.Any(m => m.MixLuck);
 
         private static bool IsExcludedByChaosWeapon(MixRecipe recipe, List<MixItem> mixItems)
         {
