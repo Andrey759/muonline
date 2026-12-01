@@ -391,7 +391,8 @@ namespace Client.Main.Core.Utilities
             if (recipe.MixId == FruitMixId)
             {
                 // This server mixes several fruits at once (a Jewel of Creation and a Jewel of Chaos per fruit) and
-                // takes further Jewels of Chaos for a higher chance (see CalcMixRate).
+                // still accepts further Jewels of Chaos. Its fruit mix always succeeds, mix.bmd caps it at 90 %.
+                maxSuccessRate = FruitSuccessRate;
                 for (int i = 0; i < sources.Length; i++)
                 {
                     if (sources[i].TypeMin == JewelOfCreationType && sources[i].TypeMax == JewelOfCreationType)
@@ -661,17 +662,15 @@ namespace Client.Main.Core.Utilities
         /// <summary>Mix id of the fruit mix; the personal server mixes up to this many fruits at once.</summary>
         private const int FruitMixId = 6;
         private const int MaxFruitSets = 16;
-        private const int FruitBaseRate = 90;
+        private const int FruitSuccessRate = 100;
         private const int MaxChaosJewelsForUpgrade = 10;
 
         private static int CalcMixRate(MixRecipe recipe, List<MixItem> mixItems, MixEvalState state)
         {
             if (recipe.MixId == FruitMixId)
             {
-                // Server: 90 % + 10 % per Jewel of Chaos beyond one per fruit + 1 % per Talisman of Luck.
-                int extraChaos = Math.Max(0, CountOf(mixItems, JewelOfChaosType) - CountOf(mixItems, JewelOfCreationType));
-                int charms = mixItems.Where(i => i.IsCharmItem).Sum(i => i.Count);
-                return Math.Clamp(FruitBaseRate + 10 * extraChaos + charms, 0, 100);
+                // Server: the fruit mix always succeeds, for one fruit and for several at once.
+                return FruitSuccessRate;
             }
 
             if (s_upgradeBaseRates.TryGetValue(recipe.MixId, out var upgradeRate))
