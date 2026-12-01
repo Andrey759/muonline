@@ -331,12 +331,30 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             {
                 // Defaults
                 byte x = 0, y = 0, mapNumber = 0, direction = 0;
-                ushort currentHp = 0, currentMana = 0, currentAbility = 0;
-                uint experience = 0, money = 0;
+                uint currentHp = 0, currentMana = 0, currentAbility = 0;
+                uint currentShield = _characterState.MaximumShield;
+                uint money = 0;
                 ushort mapId = 0;
 
-                // Parse based on version
-                if ((_targetVersion == TargetProtocolVersion.Season6 || _targetVersion == TargetProtocolVersion.Version097)
+                // Parse based on version. OpenMU sends the extended packet (36 bytes, 32 bit values) to this client;
+                // reading it as RespawnAfterDeath095 shifted mana, AG, experience and money.
+                if (_targetVersion == TargetProtocolVersion.Season6 && packet.Length >= RespawnAfterDeathExtended.Length)
+                {
+                    var respawn = new RespawnAfterDeathExtended(packet);
+                    x = respawn.PositionX;
+                    y = respawn.PositionY;
+                    mapNumber = respawn.MapNumber;
+                    direction = respawn.Direction;
+                    currentHp = respawn.CurrentHealth;
+                    currentMana = respawn.CurrentMana;
+                    currentShield = respawn.CurrentShield;
+                    currentAbility = respawn.CurrentAbility;
+                    money = respawn.Money;
+                    _logger.LogInformation(
+                        "🔄 Respawn (extended): Pos=({X},{Y}), Map={Map}, HP={HP}, MP={MP}, SD={SD}, AG={AG}",
+                        x, y, mapNumber, currentHp, currentMana, currentShield, currentAbility);
+                }
+                else if ((_targetVersion == TargetProtocolVersion.Season6 || _targetVersion == TargetProtocolVersion.Version097)
                     && packet.Length >= RespawnAfterDeath095.Length)
                 {
                     var respawn = new RespawnAfterDeath095(packet);
@@ -347,7 +365,6 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     currentHp = respawn.CurrentHealth;
                     currentMana = respawn.CurrentMana;
                     currentAbility = respawn.CurrentAbility;
-                    experience = respawn.Experience;
                     money = respawn.Money;
                     _logger.LogInformation(
                         "🔄 Respawn (0.95+): Pos=({X},{Y}), Map={Map}, HP={HP}, MP={MP}, AG={AG}",
@@ -363,7 +380,6 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     direction = respawn.Direction;
                     currentHp = respawn.CurrentHealth;
                     currentMana = respawn.CurrentMana;
-                    experience = respawn.Experience;
                     money = respawn.Money;
                     _logger.LogInformation(
                         "🔄 Respawn (0.75): Pos=({X},{Y}), Map={Map}, HP={HP}, MP={MP}",
@@ -383,9 +399,11 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 _characterState.UpdatePosition(x, y);
                 _characterState.UpdateMap(mapId);
                 _characterState.UpdateDirection(direction);
-                _characterState.UpdateCurrentHealthShield(currentHp, _characterState.MaximumShield);
+                _characterState.UpdateCurrentHealthShield(currentHp, currentShield);
                 _characterState.UpdateCurrentManaAbility(currentMana, currentAbility);
-                _characterState.Experience = experience;
+
+                // The experience isn't taken from this packet: a death doesn't change it on OpenMU, and master
+                // classes get their master experience in this field.
                 _characterState.UpdateInventoryZen(money);
 
                 // Trigger UI update
