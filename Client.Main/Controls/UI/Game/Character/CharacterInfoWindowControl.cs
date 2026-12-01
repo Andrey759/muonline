@@ -1357,7 +1357,7 @@ namespace Client.Main.Controls.UI.Game.Character
                 PvMDefenseRate = GetPvMDefenseRate(state);
 
                 IsDarkLordFamily = state.Class == CharacterClassNumber.DarkLord || state.Class == CharacterClassNumber.LordEmperor;
-                CanBeMaster = IsMasterClass(state.Class);
+                CanBeMaster = state.IsMasterClass;
             }
 
             public static CharacterInfoSnapshot Create(CharacterState state) => new(state);
@@ -1473,18 +1473,6 @@ namespace Client.Main.Controls.UI.Game.Character
                        IsDarkLordFamily == other.IsDarkLordFamily &&
                        CanBeMaster == other.CanBeMaster;
             }
-        }
-
-        private static bool IsMasterClass(CharacterClassNumber characterClass)
-        {
-            return characterClass is
-                CharacterClassNumber.GrandMaster or
-                CharacterClassNumber.BladeMaster or
-                CharacterClassNumber.HighElf or
-                CharacterClassNumber.LordEmperor or
-                CharacterClassNumber.DuelMaster or
-                CharacterClassNumber.DimensionMaster or
-                CharacterClassNumber.FistMaster;
         }
 
         private static int GetFruitProbability(ushort usedPoints, ushort maxPoints)

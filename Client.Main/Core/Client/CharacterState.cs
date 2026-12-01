@@ -106,6 +106,19 @@ namespace Client.Main.Core.Client
         public ushort Id { get; set; } = 0xFFFF;
         public bool IsInGame { get; set; } = false;
         public CharacterClassNumber Class { get; set; } = CharacterClassNumber.DarkWizard;
+
+        /// <summary>
+        /// Gets a value indicating whether the character has a master (third) class, e.g. after the quest for the third class.
+        /// </summary>
+        public bool IsMasterClass => Class is
+            CharacterClassNumber.GrandMaster or
+            CharacterClassNumber.BladeMaster or
+            CharacterClassNumber.HighElf or
+            CharacterClassNumber.LordEmperor or
+            CharacterClassNumber.DuelMaster or
+            CharacterClassNumber.DimensionMaster or
+            CharacterClassNumber.FistMaster;
+
         public CharacterStatus Status { get; set; } = CharacterStatus.Normal;
         public CharacterHeroState HeroState { get; set; } = CharacterHeroState.Normal;
 

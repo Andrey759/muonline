@@ -10,6 +10,8 @@ namespace Client.Main.Objects.NPCS
     [NpcInfo(407, "Werewolf Quarrel")]
     public class WerewolfQuarrel : NPCObject
     {
+        private const long EntranceFee = 3_000_000;
+
         public override async Task Load()
         {
             Model = await BMDLoader.Instance.Prepare($"NPC/Npc_Quarrel.bmd");
@@ -30,31 +32,24 @@ namespace Client.Main.Objects.NPCS
                 return;
             }
 
-            // Devin Part 2 (quest index 5)
-            var questState = state.GetLegacyQuestState(5);
-            if (questState != LegacyQuestState.Active)
+            // The server lets in during Devin's quest parts 2 and 3 (quest index 5 and 6) and, on this personal
+            // server, after the quest for the third class, so that the Flame of Condor can still be found there.
+            bool isOnQuest = state.GetLegacyQuestState(5) == LegacyQuestState.Active
+                || state.GetLegacyQuestState(6) == LegacyQuestState.Active;
+            if (!isOnQuest && !state.IsMasterClass)
             {
-                string msg = questState == LegacyQuestState.Complete
-                    ? "You have already completed this step."
-                    : "You are not on the Barracks of Balgass quest step.";
-                RequestDialog.ShowInfo(msg);
+                RequestDialog.ShowInfo("You are not on the Barracks of Balgass quest step.");
                 return;
             }
 
-            if (state.Level < 400)
+            if (state.InventoryZen < EntranceFee)
             {
-                RequestDialog.ShowInfo("Level 400+ is required.");
-                return;
-            }
-
-            if (state.InventoryZen < 7_000_000)
-            {
-                RequestDialog.ShowInfo("7,000,000 Zen is required.");
+                RequestDialog.ShowInfo("3,000,000 Zen is required.");
                 return;
             }
 
             RequestDialog.Show(
-                "Enter Barracks of Balgass?\n(Requires Devin's 3rd class quest - Part 2 active)",
+                "Enter Barracks of Balgass for 3,000,000 Zen?",
                 onAccept: () => _ = svc.SendEnterOnWerewolfRequestAsync(),
                 onReject: () => { },
                 acceptText: "Enter",
