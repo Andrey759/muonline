@@ -8,6 +8,7 @@ using Client.Main.Controls.UI;
 using Client.Main.Controls.UI.Game;
 using Client.Main.Core.Client;
 using Client.Main.Networking.Services;
+using Client.Main.Objects.Worlds.BloodCastle;
 using Client.Main.Scenes;
 using Client.Main.Core.Utilities;
 using Microsoft.Extensions.Logging;
@@ -205,6 +206,12 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     _logger.LogInformation(
                         "Terrain attribute {Flag} {Action} on {Areas} area(s), {Changed} tile(s) changed.",
                         flag, remove ? "removed" : "added", areas.Count, changed);
+
+                    // Blood Castle: the server opens the bridge by removing NoGround (OpenMU sends no play state 3).
+                    if (remove && flag == TWFlags.NoGround && changed > 0)
+                    {
+                        BloodCastleObject.BeginBridgeOpening(world);
+                    }
                 });
             }
             catch (Exception ex)

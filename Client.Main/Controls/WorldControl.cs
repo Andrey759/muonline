@@ -1117,26 +1117,10 @@ namespace Client.Main.Controls
 
         public bool IsWalkable(Vector2 position)
         {
+            // Like the server, NoMove and NoGround cells are blocked. Event areas (e.g. the entrance, bridge and
+            // gate of Blood Castle) are opened by the server with terrain attribute changes (0x46).
             var terrainFlag = Terrain.RequestTerrainFlag((int)position.X, (int)position.Y);
-            bool hasNoMove = terrainFlag.HasFlag(TWFlags.NoMove);
-
-            // In Blood Castle, when the event is active (timer started), allow crossing the bridge
-            // even if NoMove flag is set (the bridge area is normally blocked until event starts)
-            if (hasNoMove && UI.Game.BloodCastleTimeControl.IsEventActive)
-            {
-                // Check if we're on a Blood Castle map (map IDs 11-17 and 52)
-                var charState = MuGame.Network?.GetCharacterState();
-                if (charState != null)
-                {
-                    var mapId = charState.MapId;
-                    if ((mapId >= 11 && mapId <= 17) || mapId == 52)
-                    {
-                        return true; // Allow movement during active Blood Castle event
-                    }
-                }
-            }
-
-            return !hasNoMove;
+            return (terrainFlag & (TWFlags.NoMove | TWFlags.NoGround)) == 0;
         }
 
         private void OnObjectAdded(WorldObject worldObject)

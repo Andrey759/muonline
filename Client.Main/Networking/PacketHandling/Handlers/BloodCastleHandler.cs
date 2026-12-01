@@ -35,6 +35,32 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             _networkManager = networkManager;
         }
 
+        private const ushort NoQuestItemCarrier = 0x00FF;
+
+        /// <summary>
+        /// Gets the current objective of a Blood Castle game from its state (0x9B). The kill counter
+        /// belongs to the next step: the monsters for the bridge, then the gate (1), then the sorcerers.
+        /// </summary>
+        internal static string GetObjective(byte playState, int killed, int required, ushort carrier, byte questItemLevel)
+        {
+            if (playState == 1)
+            {
+                return required > 1 ? $"Kill monsters: {killed}/{required}" : "Destroy the castle gate";
+            }
+
+            if (required > 0)
+            {
+                return $"Kill sorcerers: {killed}/{required}";
+            }
+
+            if (carrier != NoQuestItemCarrier && carrier != 0xFFFF)
+            {
+                return "Bring weapon to the Archangel";
+            }
+
+            return questItemLevel == 0xFF ? "Destroy the statue" : "Pick up the weapon";
+        }
+
         /// <summary>
         /// Handles Blood Castle game state updates (0x9B).
         /// Updates timer, monster count, and quest item carrier.
@@ -81,10 +107,11 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                                 }
                                 timeControl.SetTime(remainSec);
                                 timeControl.SetKillMonsterStatus(curKillMonster, maxKillMonster);
+                                timeControl.SetObjective(GetObjective(playState, curKillMonster, maxKillMonster, questItemCarrierIndex, questItemType));
                             }
 
-                            // Handle quest item carrier display
-                            if (questItemCarrierIndex != 0xFFFF && questItemType != 0xFF)
+                            // Handle quest item carrier display (OpenMU sends 0x00FF when nobody carries it)
+                            if (questItemCarrierIndex != NoQuestItemCarrier && questItemType != 0xFF)
                             {
                                 ushort maskedIndex = (ushort)(questItemCarrierIndex & 0x7FFF);
                                 _logger.LogDebug("Quest item carrier: Index={Index}, Type={Type}", maskedIndex, questItemType);

@@ -17,7 +17,7 @@ namespace Client.Main.Controls.UI.Game
     /// </summary>
     public sealed class BloodCastleTimeControl : UIControl
     {
-        private const int WINDOW_WIDTH = 200;
+        private const int WINDOW_WIDTH = 220;
         private const int WINDOW_HEIGHT = 100;
         private const int TIME_STATE_NORMAL = 1;
         private const int TIME_STATE_URGENT = 2;
@@ -33,6 +33,7 @@ namespace Client.Main.Controls.UI.Game
             public static Color TextUrgent => UiThemeManager.CurrentId == UiThemeId.Classic
                 ? ModernHudTheme.Danger : new Color(255, 32, 32);
             public static Color TextWhite => ModernHudTheme.TextWhite;
+            public static Color TextGold => ModernHudTheme.TextGold;
         }
 
         private static BloodCastleTimeControl _instance;
@@ -44,12 +45,7 @@ namespace Client.Main.Controls.UI.Game
         private int _killedMonsters;
         private int _maxMonsters = 65535; // Default max (means not set)
         private string _timeText = "00:00:00";
-
-        /// <summary>
-        /// Indicates if Blood Castle event is currently active (bridge is open).
-        /// When true, players can cross the normally-blocked bridge area.
-        /// </summary>
-        public static bool IsEventActive { get; private set; }
+        private string _objective;
 
         private BloodCastleTimeControl()
         {
@@ -112,6 +108,13 @@ namespace Client.Main.Controls.UI.Game
                 DrawTextWithShadow(sb, _font, remainText, rect.X + (rect.Width - remainSize.X) / 2f, y, scale, Theme.TextNormal);
                 y += _font.LineSpacing * scale + 4;
             }
+            // Current objective of Blood Castle, with its counter if there is one
+            else if (!string.IsNullOrEmpty(_objective))
+            {
+                Vector2 objectiveSize = _font.MeasureString(_objective) * scale;
+                DrawTextWithShadow(sb, _font, _objective, rect.X + (rect.Width - objectiveSize.X) / 2f, y, scale, Theme.TextGold);
+                y += _font.LineSpacing * scale + 4;
+            }
             // Monster count (if set)
             else if (_maxMonsters != 65535)
             {
@@ -153,11 +156,16 @@ namespace Client.Main.Controls.UI.Game
             _maxMonsters = maxKill;
         }
 
+        /// <summary>Sets the current Blood Castle objective, e.g. "Kill monsters: 12/40".</summary>
+        public void SetObjective(string objective)
+        {
+            _objective = objective;
+        }
+
         public void ShowWindow()
         {
             Visible = true;
             _chaosCastleMode = false;
-            IsEventActive = true; // Open the bridge when event starts
         }
 
         private bool _chaosCastleMode;
@@ -175,7 +183,7 @@ namespace Client.Main.Controls.UI.Game
         {
             Visible = false;
             _chaosCastleMode = false;
-            IsEventActive = false; // Close the bridge when event ends
+            _objective = null;
             _remainingTimeSeconds = 0;
             _killedMonsters = 0;
             _maxMonsters = 65535;
