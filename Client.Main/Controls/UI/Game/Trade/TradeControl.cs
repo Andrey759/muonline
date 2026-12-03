@@ -925,7 +925,7 @@ namespace Client.Main.Controls.UI.Game.Trade
 
             // Partner money
             {
-                string moneyText = _partnerMoney.ToString();
+                string moneyText = Client.Main.Controls.UI.Ornate.OrnateItemUi.FormatZen(_partnerMoney);
                 float scale = 0.35f;
                 Vector2 pos = new(
                     DisplayRectangle.X + _partnerMoneyRect.X + 8,
@@ -951,7 +951,7 @@ namespace Client.Main.Controls.UI.Game.Trade
             {
                 string moneyText = _isMoneyInputActive
                     ? (_moneyInputText.Length == 0 ? "0" : _moneyInputText) + (_moneyInputShowCursor ? "|" : string.Empty)
-                    : _myMoney.ToString();
+                    : Client.Main.Controls.UI.Ornate.OrnateItemUi.FormatZen(_myMoney);
                 float scale = 0.35f;
 
                 var screenRect = Translate(_myMoneyInputRect);

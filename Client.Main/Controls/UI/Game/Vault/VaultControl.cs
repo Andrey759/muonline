@@ -1250,7 +1250,7 @@ namespace Client.Main.Controls.UI.Game
 
             string zenText = _isZenInputActive
                 ? $"{(_zenMoveDirection == VaultMoveMoneyRequest.VaultMoneyMoveDirection.InventoryToVault ? "IN" : "OUT")}: {(_zenInputText.Length == 0 ? "0" : _zenInputText)}{(_zenInputShowCursor ? "|" : string.Empty)}"
-                : _vaultZen.ToString();
+                : OrnateItemUi.FormatZen(_vaultZen);
             float scale = 0.35f;
             Vector2 size = _font.MeasureString(zenText) * scale;
             Vector2 pos = new(zenRect.X + 8, zenRect.Y + (zenRect.Height - size.Y) / 2);
