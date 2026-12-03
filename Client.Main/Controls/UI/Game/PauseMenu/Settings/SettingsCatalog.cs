@@ -55,20 +55,22 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
                 {
                     Label = "Resolution",
                     Persist = false,
-                    Description = "Window or screen size. 16:9 modes keep the interface proportions intact.",
+                    Description = "Window or screen size. 16:9 modes keep the interface proportions intact. Borderless always uses the screen size.",
                     Choices = labels,
+                    IsAvailable = () => !settings.IsBorderless,
                     GetIndex = () => resolutions.FindIndex(r => r.X == settings.Width && r.Y == settings.Height),
                     SetIndex = i => SettingsActions.SetResolution(resolutions[i].X, resolutions[i].Y)
                 });
-                list.Add(new SettingToggle
+                list.Add(new SettingChoice
                 {
-                    Label = "Fullscreen",
+                    Label = "Window Mode",
                     Persist = false,
-                    Description = "Run the game in exclusive fullscreen instead of a window.",
-                    Get = () => settings.IsFullScreen,
-                    Set = value =>
+                    Description = "Windowed, borderless window over the whole screen, or exclusive fullscreen.",
+                    Choices = new[] { "Windowed", "Borderless", "Fullscreen" },
+                    GetIndex = () => (int)SettingsActions.GetWindowMode(settings),
+                    SetIndex = i =>
                     {
-                        SettingsActions.SetFullscreen(value);
+                        SettingsActions.SetWindowMode((WindowMode)i);
                         rebuild(); // fullscreen limits the resolution list to adapter modes
                     }
                 });

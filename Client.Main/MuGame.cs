@@ -1941,13 +1941,27 @@ namespace Client.Main
             }
             else
             {
-                _graphics.PreferredBackBufferWidth = Math.Max(1, graphics.Width);
-                _graphics.PreferredBackBufferHeight = Math.Max(1, graphics.Height);
-                _graphics.IsFullScreen = graphics.IsFullScreen;
+                if (graphics.IsBorderless)
+                {
+                    // Borderless: MonoGame makes a frameless window over the screen when fullscreen is requested
+                    // without a hardware mode switch. The back buffer takes the screen size, so the picture isn't
+                    // stretched on screens that aren't 16:9.
+                    var screen = GraphicsDevice.Adapter.CurrentDisplayMode;
+                    _graphics.PreferredBackBufferWidth = Math.Max(1, screen.Width);
+                    _graphics.PreferredBackBufferHeight = Math.Max(1, screen.Height);
+                    _graphics.IsFullScreen = true;
+                    _graphics.HardwareModeSwitch = false;
+                }
+                else
+                {
+                    _graphics.PreferredBackBufferWidth = Math.Max(1, graphics.Width);
+                    _graphics.PreferredBackBufferHeight = Math.Max(1, graphics.Height);
+                    _graphics.IsFullScreen = graphics.IsFullScreen;
 
-                // In fullscreen mode, we need HardwareModeSwitch = true to actually change resolution.
-                // In windowed/borderless mode, keep it false to avoid exclusive fullscreen.
-                _graphics.HardwareModeSwitch = graphics.IsFullScreen;
+                    // In fullscreen mode, we need HardwareModeSwitch = true to actually change resolution.
+                    // In windowed mode, keep it false to avoid exclusive fullscreen.
+                    _graphics.HardwareModeSwitch = graphics.IsFullScreen;
+                }
 
                 _graphics.ApplyChanges();
 
@@ -2287,7 +2301,7 @@ namespace Client.Main
             }
         }
 
-        public static void PersistDisplaySettings(int width, int height, bool isFullScreen)
+        public static void PersistDisplaySettings(int width, int height, bool isFullScreen, bool isBorderless)
         {
             var logger = AppLoggerFactory?.CreateLogger<MuGame>();
             try
@@ -2310,6 +2324,7 @@ namespace Client.Main
                 graphics["Width"] = width;
                 graphics["Height"] = height;
                 graphics["IsFullScreen"] = isFullScreen;
+                graphics["IsBorderless"] = isBorderless;
 
                 var options = new JsonSerializerOptions { WriteIndented = true };
                 File.WriteAllText(LocalSettingsPath, root.ToJsonString(options));

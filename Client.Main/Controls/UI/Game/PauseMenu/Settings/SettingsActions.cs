@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Client.Main.Configuration;
 using Client.Main.Controllers;
 using Client.Main.Graphics;
 using Client.Main.Scenes;
@@ -9,6 +10,14 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
 {
+    /// <summary>How the game window is shown; the order is the order of the choices in the settings window.</summary>
+    internal enum WindowMode
+    {
+        Windowed,
+        Borderless,
+        Fullscreen,
+    }
+
     /// <summary>Engine side effects of the settings window (graphics device, audio, persisted settings).</summary>
     internal static class SettingsActions
     {
@@ -61,22 +70,28 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
                 MuGame.Instance.ApplyGraphicsConfiguration(settings);
                 GraphicsManager.Instance.UpdateRenderScale();
             });
-            MuGame.PersistDisplaySettings(width, height, settings.IsFullScreen);
+            MuGame.PersistDisplaySettings(width, height, settings.IsFullScreen, settings.IsBorderless);
         }
 
-        public static void SetFullscreen(bool enabled)
+        public static WindowMode GetWindowMode(GraphicsSettings settings) =>
+            settings.IsBorderless ? WindowMode.Borderless
+            : settings.IsFullScreen ? WindowMode.Fullscreen
+            : WindowMode.Windowed;
+
+        public static void SetWindowMode(WindowMode mode)
         {
             var settings = MuGame.AppSettings?.Graphics;
             if (settings == null)
                 return;
 
-            settings.IsFullScreen = enabled;
+            settings.IsFullScreen = mode == WindowMode.Fullscreen;
+            settings.IsBorderless = mode == WindowMode.Borderless;
             MuGame.ScheduleOnMainThread(() =>
             {
                 MuGame.Instance.ApplyGraphicsConfiguration(settings);
                 GraphicsManager.Instance.UpdateRenderScale();
             });
-            MuGame.PersistDisplaySettings(settings.Width, settings.Height, enabled);
+            MuGame.PersistDisplaySettings(settings.Width, settings.Height, settings.IsFullScreen, settings.IsBorderless);
         }
 
         public static void SetRenderScale(float scale)
