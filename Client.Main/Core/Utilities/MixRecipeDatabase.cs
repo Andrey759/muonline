@@ -747,11 +747,14 @@ namespace Client.Main.Core.Utilities
         }
 
         // Server-side rates of the +10 to +15 upgrades (mix id → base percent): +25 % with luck,
-        // +10 % per additional Jewel of Chaos, capped at 100 %.
+        // +5 % per additional Jewel of Chaos, capped at 100 %.
         private static readonly Dictionary<int, int> s_upgradeBaseRates = new()
         {
             [3] = 60, [4] = 60, [22] = 55, [23] = 55, [49] = 50, [50] = 50,
         };
+
+        /// <summary>Success rate which each Jewel of Chaos beyond the first adds to a +10 to +15 upgrade, as configured on the server.</summary>
+        private const int UpgradeRatePerAdditionalChaosJewel = 5;
 
         private const short JewelOfChaosType = (12 * 512) + 15;
         private const short JewelOfCreationType = (14 * 512) + 22;
@@ -773,7 +776,7 @@ namespace Client.Main.Core.Utilities
             if (s_upgradeBaseRates.TryGetValue(recipe.MixId, out var upgradeRate))
             {
                 int chaosJewels = mixItems.Where(i => i.Type == JewelOfChaosType).Sum(i => i.Count);
-                upgradeRate += 10 * Math.Max(0, chaosJewels - 1);
+                upgradeRate += UpgradeRatePerAdditionalChaosJewel * Math.Max(0, chaosJewels - 1);
                 if (mixItems.Any(i => i.MixLuck))
                 {
                     upgradeRate += 25;
