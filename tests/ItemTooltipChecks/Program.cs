@@ -95,5 +95,14 @@ Check(raven.Any(l => l.text == GlobalText.Get(1214)), "pet tooltip header");
 var ancStyled = ItemUiHelper.BuildTooltipLines(new InventoryItem(ItemDatabase.GetItemDefinition(Item(7, 3, 6, 40, ancient: 0x11)), Point.Zero, Item(7, 3, 6, 40, ancient: 0x11), 40), new ItemTooltipContext { Character = state });
 Check(ancStyled.GetStyle(0).Background.HasValue && ancStyled.GetStyle(0).Bold, "ancient name row: bold with GREEN_BLUE background");
 
+// The type of the wing option is in the high nibble of the option byte of the extended item data (OpenMU).
+bool HasLine(List<(string text, Color color)> lines, string start) => lines.Any(l => l.text.StartsWith(start, StringComparison.OrdinalIgnoreCase));
+var soulHp = Show("Wings of Soul +15 option 4 type 0 (HP recovery)", Item(12, 4, 15, 255, option: 0x04));
+var soulMagic = Show("Wings of Soul +15 option 4 type 2 (wizardry damage)", Item(12, 4, 15, 255, option: 0x24));
+Check(!HasLine(soulHp, "Additional Wizardry Dmg") && HasLine(soulMagic, "Additional Wizardry Dmg +16"), "wings of soul: option type from the option byte");
+var eternalMagic = Show("Wing of Eternal option 4 type 3 (wizardry damage)", Item(12, 37, 0, 255, option: 0x34));
+var eternalDefense = Show("Wing of Eternal option 4 type 2 (defense)", Item(12, 37, 0, 255, option: 0x24));
+Check(HasLine(eternalMagic, "Additional Wizardry Dmg +16") && HasLine(eternalDefense, "Additional defense +16"), "wing of eternal: option type from the option byte");
+
 Console.WriteLine(failures == 0 ? "All item tooltip checks passed." : $"{failures} check(s) failed.");
 return failures == 0 ? 0 : 1;

@@ -640,8 +640,10 @@ namespace Client.Main.Core.Utilities.ItemTooltip
                             ip.AddSpecial(AT_LIFE_REGENERATION, Option3);
                     }
 
-                    bool exc5 = ((f >> 5) & 0x01) != 0;
-                    bool exc4 = ((f >> 4) & 0x01) != 0;
+                    // The type of the wing option (e.g. damage or HP recovery) is in the bits 4 and 5 of the excellent
+                    // byte of the original item data; the extended item data of OpenMU sends it as its own option type.
+                    bool exc5 = ((f >> 5) & 0x01) != 0 || (ip.OptionType & 0b10) != 0;
+                    bool exc4 = ((f >> 4) & 0x01) != 0 || (ip.OptionType & 0b01) != 0;
                     if (ip.Type == ITEM_WING)
                         ip.AddSpecial(AT_LIFE_REGENERATION, Option3);
                     else if (ip.Type == ITEM_WINGS_OF_HEAVEN || ip.Type == ITEM_WING_OF_CURSE)
