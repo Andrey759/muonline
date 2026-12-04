@@ -10,6 +10,15 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     /// </summary>
     public static class SourceItemValue
     {
+        /// <summary>
+        /// Personal server: a merchant pays half of the buying price (the original: a third), minus the same
+        /// durability loss. Must match OpenMU <c>ItemPriceCalculator.MerchantSellingPriceDivisor</c>.
+        /// </summary>
+        private const long SellingPriceDivisor = 2;
+
+        /// <summary>The base of the repair price is still a third of the buying price, as in the original.</summary>
+        private const long RepairBaseDivisor = 3;
+
         /// <summary>Dark Horse / Dark Raven pet level from the pet info packet (-1 = unknown, PET_TYPE_NONE).</summary>
         public static long ItemValue(SourceItem ip, int goldType, int petLevel = -1)
     {
@@ -25,7 +34,7 @@ namespace Client.Main.Core.Utilities.ItemTooltip
 
         if (goldType != 0)
         {
-            Gold = Gold / 3;
+            Gold = Gold / (goldType == 1 ? SellingPriceDivisor : RepairBaseDivisor);
         }
 
         if (Gold >= 1000)
@@ -406,7 +415,7 @@ namespace Client.Main.Core.Utilities.ItemTooltip
 
             if (goldType != 0)
             {
-                Gold = Gold / 3;
+                Gold = Gold / (goldType == 1 ? SellingPriceDivisor : RepairBaseDivisor);
                 Gold = Gold / 10 * 10;
             }
             return (long)Gold;
@@ -607,7 +616,7 @@ namespace Client.Main.Core.Utilities.ItemTooltip
 
     if (goldType != 0)
     {
-        Gold = Gold / 3;
+        Gold = Gold / (goldType == 1 ? SellingPriceDivisor : RepairBaseDivisor);
     }
 
     if (ip.Type == ITEM_SPLINTER_OF_ARMOR)
