@@ -164,7 +164,7 @@ namespace Client.Main.Configuration
     }
 
     /// <summary>
-    /// Auto farm (Home) and auto pickup (End) of the personal server, see GameSceneAutoHelper.
+    /// Auto farm (Home) of the personal server, see GameSceneAutoHelper.
     /// </summary>
     public class AutoHelperSettings
     {
@@ -176,9 +176,6 @@ namespace Client.Main.Configuration
 
         /// <summary>Walk back to the farming tile after being pushed away for this long.</summary>
         public double ReturnDelaySeconds { get; set; } = 5;
-
-        /// <summary>Pick up items within this many tiles (of the farming tile while farming).</summary>
-        public float PickupRadius { get; set; } = 6;
     }
 
     /// <summary>

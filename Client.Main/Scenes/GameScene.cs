@@ -434,7 +434,7 @@ namespace Client.Main.Scenes
                 _modernHud,
                 _logger,
                 _duelController.IsDuelAttackTarget);
-            _autoHelper = new GameSceneAutoHelper(this, _logger);
+            _autoHelper = new GameSceneAutoHelper(this);
             ApplyUiThemeVisibility();
 
             _currentLocationControl = new CurrentLocationControl(characterState);

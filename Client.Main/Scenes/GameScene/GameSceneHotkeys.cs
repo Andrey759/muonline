@@ -213,9 +213,25 @@ namespace Client.Main.Scenes
             // Space bar to pick up nearest item in range
             hotkeys.OnKeyPressed(Keys.Space, PickupNearestItem, when: WhenNotUiInput);
 
-            // Personal server helper: Home = auto farm on the current tile, End = auto pickup.
+            // Personal server helper: Home = auto farm on the current tile, End = /pick (the server toggles its auto pickup).
             hotkeys.OnKeyPressed(Keys.Home, context => _scene.AutoHelper?.ToggleFarm(), when: WhenNotUiInput);
-            hotkeys.OnKeyPressed(Keys.End, context => _scene.AutoHelper?.TogglePickup(), when: WhenNotUiInput);
+            hotkeys.OnKeyPressed(Keys.End, context => SendPickCommand(), when: WhenNotUiInput);
+        }
+
+        /// <summary>Sends the /pick chat command like a typed message; the server answers in the chat.</summary>
+        private void SendPickCommand()
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await MuGame.Network.SendPublicChatMessageAsync("/pick");
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to send /pick");
+                }
+            });
         }
 
         private void TogglePauseMenu(HotkeyContext context)
