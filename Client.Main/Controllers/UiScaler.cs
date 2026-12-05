@@ -15,7 +15,14 @@ namespace Client.Main.Controllers
         /// Stretches to fill entire screen.
         /// May distort aspect ratio but no black bars.
         /// </summary>
-        Stretch
+        Stretch,
+
+        /// <summary>
+        /// Uniform scaling without bars: the virtual area keeps the configured size along the screen's tighter axis
+        /// and grows along the other one (1280x720 becomes 1280x800 on a 16:10 screen, 1720x720 on 21:9), so
+        /// controls placed against an edge of the virtual area reach the edge of the window.
+        /// </summary>
+        Expand
     }
 
     /// <summary>
@@ -144,22 +151,36 @@ namespace Client.Main.Controllers
             switch (mode)
             {
                 case ScaleMode.Uniform:
-                    ConfigureUniform();
+                    ConfigureUniform(FitScale(VirtualSize));
                     break;
                 case ScaleMode.Stretch:
                     ConfigureStretch();
+                    break;
+                case ScaleMode.Expand:
+                    ConfigureExpand();
                     break;
             }
 
             IsConfigured = true;
         }
 
-        private static void ConfigureUniform()
-        {
-            float scaleX = (float)ActualSize.X / VirtualSize.X;
-            float scaleY = (float)ActualSize.Y / VirtualSize.Y;
+        /// <summary>Largest uniform scale at which <paramref name="virtualSize"/> fits in the actual size.</summary>
+        private static float FitScale(Point virtualSize) => MathF.Max(
+            Math.Min((float)ActualSize.X / virtualSize.X, (float)ActualSize.Y / virtualSize.Y), MinScale);
 
-            Scale = MathF.Max(Math.Min(scaleX, scaleY), MinScale);
+        private static void ConfigureExpand()
+        {
+            // Same scale as Uniform, then the virtual area grows to cover the bars Uniform would leave.
+            float scale = FitScale(VirtualSize);
+            VirtualSize = new Point(
+                Math.Max(VirtualSize.X, (int)MathF.Round(ActualSize.X / scale)),
+                Math.Max(VirtualSize.Y, (int)MathF.Round(ActualSize.Y / scale)));
+            ConfigureUniform(scale);
+        }
+
+        private static void ConfigureUniform(float scale)
+        {
+            Scale = scale;
             ScaleX = Scale;
             ScaleY = Scale;
 

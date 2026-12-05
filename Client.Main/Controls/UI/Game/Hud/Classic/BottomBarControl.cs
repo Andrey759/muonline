@@ -166,6 +166,18 @@ namespace Client.Main.Controls.UI.Game.Hud
             return tex;
         }
 
+        public override void Update(GameTime gameTime)
+        {
+            // Full-width strip at the bottom of the virtual screen, which changes with the window mode.
+            Point screen = UiScaler.VirtualSize;
+            var size = new Point(screen.X, 110);
+            ControlSize = size;
+            ViewSize = size;
+            Y = screen.Y - size.Y;
+
+            base.Update(gameTime);
+        }
+
         public override void Draw(GameTime gameTime)
         {
             if (!Visible || _state == null) return;

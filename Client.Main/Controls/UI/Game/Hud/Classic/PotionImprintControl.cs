@@ -83,8 +83,7 @@ namespace Client.Main.Controls.UI.Game.Hud
             _hud = hud;
             Interactive = true;
             AutoViewSize = false;
-            ControlSize = new Point(UiScaler.VirtualSize.X, UiScaler.VirtualSize.Y);
-            ViewSize = ControlSize;
+            FitToVirtualScreen();
             X = 0; Y = 0;
             Visible = false;
         }
@@ -210,6 +209,7 @@ namespace Client.Main.Controls.UI.Game.Hud
 
         public override void Update(GameTime gameTime)
         {
+            FitToVirtualScreen(); // covers the whole screen, which changes with the window mode
             base.Update(gameTime);
 
             if (!Visible) return;

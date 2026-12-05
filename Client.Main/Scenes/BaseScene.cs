@@ -63,10 +63,18 @@ namespace Client.Main.Scenes
         public BaseScene()
         {
             AutoViewSize = false;
-            ViewSize = new(UiScaler.VirtualSize.X, UiScaler.VirtualSize.Y);
+            FitToVirtualScreen();
 
             Controls.Add(DebugPanel = new DebugPanel { Visible = Constants.SHOW_DEBUG_PANEL });
             Controls.Add(Cursor = new CursorControl());
+        }
+
+        /// <summary>
+        /// Called after the scene took a new virtual screen size, for controls the scene places itself
+        /// (not through <see cref="GameControl.Align"/>).
+        /// </summary>
+        protected virtual void OnVirtualScreenChanged()
+        {
         }
 
         public void ChangeWorld<T>() where T : WorldControl, new()
@@ -215,6 +223,11 @@ namespace Client.Main.Scenes
 
         public override void Update(GameTime gameTime)
         {
+            // The virtual screen changes size when the window mode is switched in game (borderless on a screen
+            // that isn't 16:9); controls aligned to the scene follow its new size.
+            if (FitToVirtualScreen())
+                OnVirtualScreenChanged();
+
             if (Status != GameControlStatus.Ready)
             {
                 long initializingControlTreeStarted = UpdatePassProfiler.Start();

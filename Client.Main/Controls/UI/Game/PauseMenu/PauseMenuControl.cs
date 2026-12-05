@@ -32,8 +32,7 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
             Visible = false;
             Interactive = true;
             AutoViewSize = false;
-            ViewSize = new Point(UiScaler.VirtualSize.X, UiScaler.VirtualSize.Y);
-            ControlSize = ViewSize;
+            FitToVirtualScreen();
             BackgroundColor = Color.Transparent;
 
             _menu = new OrnateMenuWindow("GAME MENU", new[]
@@ -115,6 +114,10 @@ namespace Client.Main.Controls.UI.Game.PauseMenu
 
         public override void Update(GameTime gameTime)
         {
+            // The window mode is switched from the settings window inside this menu: the dim and the centred
+            // windows follow the new screen size at once.
+            FitToVirtualScreen();
+
             if (Visible && !_wasVisible)
             {
                 // Freshly opened: always start on the game menu and fade in.

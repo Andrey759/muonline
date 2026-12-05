@@ -723,5 +723,21 @@ namespace Client.Main.Controls
 
             SizeChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        /// <summary>
+        /// Keeps a control that covers the whole interface the size of the virtual screen, which follows the
+        /// window's aspect ratio (<see cref="ScaleMode.Expand"/>) and changes when the window mode is switched in game.
+        /// Returns true when the size changed.
+        /// </summary>
+        protected bool FitToVirtualScreen()
+        {
+            Point size = UiScaler.VirtualSize;
+            if (_viewSize == size && _controlSize == size)
+                return false;
+
+            ControlSize = size;
+            ViewSize = size;
+            return true;
+        }
     }
 }

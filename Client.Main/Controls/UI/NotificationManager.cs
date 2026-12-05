@@ -15,7 +15,6 @@ namespace Client.Main.Controls.UI
         private readonly List<FloatingText> _active = new List<FloatingText>();
         private readonly object _sync = new object();
 
-        private Vector2 _spawnCenter;
         private float _latestTotalSeconds;
         private float _noticeCountdownSeconds = NOTICE_INTERVAL_SECONDS;
 
@@ -29,11 +28,17 @@ namespace Client.Main.Controls.UI
         {
             Visible = true;
             Interactive = false;
+        }
 
-            float lineHeight = UiScaler.VirtualSize.Y * ORIGINAL_NOTICE_LINE_HEIGHT;
-            _spawnCenter = new Vector2(
-                UiScaler.VirtualSize.X * 0.5f,
-                UiScaler.VirtualSize.Y * ORIGINAL_NOTICE_FIRST_LINE + lineHeight * 0.5f);
+        /// <summary>Where the first notice line goes; read on use, the virtual screen changes with the window mode.</summary>
+        private static Vector2 SpawnCenter
+        {
+            get
+            {
+                Point screen = UiScaler.VirtualSize;
+                float lineHeight = screen.Y * ORIGINAL_NOTICE_LINE_HEIGHT;
+                return new Vector2(screen.X * 0.5f, screen.Y * ORIGINAL_NOTICE_FIRST_LINE + lineHeight * 0.5f);
+            }
         }
 
         // ────────────────────────── Public API ──────────────────────────
@@ -77,7 +82,7 @@ namespace Client.Main.Controls.UI
                 _active.RemoveAt(0);
             }
 
-            var note = new FloatingText(text, color, _spawnCenter, creationTime);
+            var note = new FloatingText(text, color, SpawnCenter, creationTime);
             _active.Add(note);
 
             if (Parent != null)
@@ -91,7 +96,7 @@ namespace Client.Main.Controls.UI
         /// </summary>
         private void RecalculateStack()
         {
-            float currentY = _spawnCenter.Y;
+            float currentY = SpawnCenter.Y;
             foreach (var note in _active)
             {
                 note.SetCenterY(currentY);

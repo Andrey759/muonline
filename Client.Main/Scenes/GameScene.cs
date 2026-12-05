@@ -1225,6 +1225,12 @@ namespace Client.Main.Scenes
             ApplyUiThemeVisibility();
         }
 
+        protected override void OnVirtualScreenChanged()
+        {
+            // The chat is placed against the bottom edge by hand.
+            ApplyChatThemeLayout();
+        }
+
         private void ApplyChatThemeLayout()
         {
             if (_chatLog == null || _chatInput == null)

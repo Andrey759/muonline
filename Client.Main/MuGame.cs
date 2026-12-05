@@ -647,7 +647,7 @@ namespace Client.Main
                    _graphics.PreferredBackBufferHeight,
                    Constants.BASE_UI_WIDTH,
                    Constants.BASE_UI_HEIGHT,
-                   ScaleMode.Uniform);
+                   ScaleMode.Expand);
             }
 
             _logger?.LogDebug("UI scale factor set to {Scale:F3} (virtual {VirtualWidth}x{VirtualHeight} -> actual {ActualWidth}x{ActualHeight}).",
@@ -1972,12 +1972,14 @@ namespace Client.Main
                 // Update viewport to match actual back buffer size (required for correct mouse ray casting)
                 GraphicsDevice.Viewport = new Viewport(0, 0, actualWidth, actualHeight);
 
+                // Expand: on a screen that isn't 16:9 (borderless on a 16:10 laptop) the interface reaches the
+                // window's edges instead of staying a 16:9 area with empty bands.
                 UiScaler.Configure(
                     actualWidth,
                     actualHeight,
                     Math.Max(1, graphics.UiVirtualWidth),
                     Math.Max(1, graphics.UiVirtualHeight),
-                    ScaleMode.Uniform);
+                    ScaleMode.Expand);
 
                 // Update camera aspect ratio after resolution change
                 Camera.Instance.AspectRatio = (float)actualWidth / actualHeight;
