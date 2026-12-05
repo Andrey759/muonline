@@ -12,6 +12,9 @@ using Microsoft.Xna.Framework.Input.Touch;
 using System;
 using System.Linq;
 using Client.Main.Objects;
+using Client.Main.Controllers;
+using Client.Main.Helpers;
+using Client.Main.Models;
 
 public class CursorControl : SpriteControl
 {
@@ -28,6 +31,15 @@ public class CursorControl : SpriteControl
     // BringToFront throttling - no need to call every frame
     private double _bringToFrontTimer = 0;
     private const double BRING_TO_FRONT_INTERVAL = 0.5; // seconds
+
+    private const string RepairCursorPath = "Interface/CursorRepair.ozt";
+
+    // Repair mode: on a click (and while the button is held) the hammer swings around the pointer tip, like hitting the item.
+    private const float HammerSwingAngle = 0.6f;      // radians, about 34 degrees
+    private const double HammerHitsPerSecond = 3.0;
+    private bool _hammerHitting;
+    private double _hammerSwingTime;
+    private int _hammerFrame = int.MinValue;
 
     public CursorControl()
     {
@@ -121,6 +133,7 @@ public class CursorControl : SpriteControl
         }
 
         bool sitPlace = IsSitPlace(hoveredObject);
+        bool hammerHitting = false;
 
         // Check if in repair mode (NPC shop visible and repair mode active)
         bool isRepairMode = NpcShopControl.Instance != null &&
@@ -145,15 +158,8 @@ public class CursorControl : SpriteControl
             // Repair mode cursor has priority when active
             if (isRepairMode || isSelfRepairMode)
             {
-                if (touch.State == TouchLocationState.Pressed || touch.State == TouchLocationState.Moved)
-                {
-                    // Hammer hitting animation - could rotate if we had rotation support
-                    SetCursorState("Interface/CursorRepair.ozt", DefaultAnimation);
-                }
-                else
-                {
-                    SetCursorState("Interface/CursorRepair.ozt", DefaultAnimation);
-                }
+                SetCursorState(RepairCursorPath, DefaultAnimation);
+                hammerHitting = touch.State == TouchLocationState.Pressed || touch.State == TouchLocationState.Moved;
             }
             // If the touch is pressed or moved, simulate a click
             else if (touch.State == TouchLocationState.Pressed || touch.State == TouchLocationState.Moved)
@@ -189,21 +195,15 @@ public class CursorControl : SpriteControl
         {
             // If there are no touches, handle mouse input (e.g. on PC)
             var uiMouse = MuGame.Instance.UiMouseState;
-            X = uiMouse.X;
-            Y = uiMouse.Y;
+            var position = Client.Main.Controls.UI.Ornate.OrnatePointer.DiagnosticPosition ?? uiMouse.Position;
+            X = position.X;
+            Y = position.Y;
 
             // Repair mode cursor has priority when active
             if (isRepairMode || isSelfRepairMode)
             {
-                if (uiMouse.LeftButton == ButtonState.Pressed)
-                {
-                    // Hammer hitting animation - could rotate if we had rotation support
-                    SetCursorState("Interface/CursorRepair.ozt", DefaultAnimation);
-                }
-                else
-                {
-                    SetCursorState("Interface/CursorRepair.ozt", DefaultAnimation);
-                }
+                SetCursorState(RepairCursorPath, DefaultAnimation);
+                hammerHitting = uiMouse.LeftButton == ButtonState.Pressed;
 
                 // Still handle NPC clicks even in repair mode
                 if (uiMouse.LeftButton == ButtonState.Pressed && hoveredObject is NPCObject npc)
@@ -246,6 +246,26 @@ public class CursorControl : SpriteControl
             }
         }
 
+        // Repair mode: a click plays one whole hit, holding the button keeps hitting (see Draw).
+        if (currentTexturePath != RepairCursorPath)
+        {
+            _hammerHitting = false;
+        }
+        else if ((hammerHitting || _hammerHitting) && _hammerFrame != MuGame.FrameIndex)
+        {
+            // The scene updates the cursor twice a frame (control tree, then after the world): advance once.
+            _hammerFrame = MuGame.FrameIndex;
+            if (!_hammerHitting)
+                _hammerSwingTime = 0;
+            _hammerHitting = true;
+            _hammerSwingTime += gameTime.ElapsedGameTime.TotalSeconds;
+
+            // Released: finish the hit that is under way, then rest.
+            double hits = _hammerSwingTime * HammerHitsPerSecond;
+            if (!hammerHitting && hits >= Math.Max(1.0, Math.Ceiling(hits - (gameTime.ElapsedGameTime.TotalSeconds * HammerHitsPerSecond))))
+                _hammerHitting = false;
+        }
+
         // Cursor animation handling
         animationTimer += gameTime.ElapsedGameTime.TotalSeconds;
         if (animationTimer >= animationSpeed)
@@ -265,5 +285,31 @@ public class CursorControl : SpriteControl
         }
 
         base.Update(gameTime);
+    }
+
+    /// <summary>
+    /// Draws the cursor. The repair hammer hits on a click and keeps hitting while the button is held: it is lifted around the pointer tip and
+    /// comes down again (a quick hit) a few times a second; the tip stays where the mouse points.
+    /// </summary>
+    public override void Draw(GameTime gameTime)
+    {
+        if (!_hammerHitting || currentTexturePath != RepairCursorPath ||
+            Status != GameControlStatus.Ready || !Visible || Texture == null || !SpriteBatchScope.BatchIsBegun)
+        {
+            base.Draw(gameTime);
+            return;
+        }
+
+        // 0 at rest, up to 1 when lifted: a fast downswing at the end of each period.
+        double phase = (_hammerSwingTime * HammerHitsPerSecond) % 1.0;
+        float lift = phase < 0.7 ? (float)(phase / 0.7) : (float)((1.0 - phase) / 0.3);
+        float rotation = -HammerSwingAngle * lift;
+
+        var rect = DisplayRectangle;
+        var source = SourceRectangle.IsEmpty ? Texture.Bounds : SourceRectangle;
+        var scale = new Vector2(rect.Width / (float)source.Width, rect.Height / (float)source.Height);
+        GraphicsManager.Instance.Sprite.Draw(
+            Texture, new Vector2(rect.X, rect.Y), source, Color.White * Alpha,
+            rotation, Vector2.Zero, scale, Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0f);
     }
 }

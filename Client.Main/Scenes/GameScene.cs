@@ -1106,6 +1106,8 @@ namespace Client.Main.Scenes
             base.Draw(gameTime);
         }
 
+        protected override bool DrawsCursorLast => true;
+
         protected override void DrawInterface(GameTime gameTime)
         {
             base.DrawInterface(gameTime);

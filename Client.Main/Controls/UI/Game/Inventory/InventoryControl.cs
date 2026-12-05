@@ -3222,7 +3222,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
             int tooltipWidth = maxWidth + paddingX * 2;
             int tooltipHeight = totalHeight + paddingY * 2;
 
-            Point mousePosition = MuGame.Instance.UiMouseState.Position;
+            Point mousePosition = Client.Main.Controls.UI.Ornate.OrnatePointer.DiagnosticPosition ?? MuGame.Instance.UiMouseState.Position;
 
             // Hovered item position
             Rectangle hoveredItemRect;

@@ -1313,7 +1313,7 @@ namespace Client.Main.Diagnostics
             var state = MuGame.Network.GetCharacterState();
 
             // Capture the state prepared on the previous step, then prepare the next one.
-            string[] names = { "plain", "tooltip", "empty_slot", "shop_hint", "repair", "repair_tooltip", "own_shop", "player_shop" };
+            string[] names = { "plain", "tooltip", "empty_slot", "shop_hint", "repair", "repair_tooltip", "repair_equipped", "own_shop", "player_shop" };
             if (_inventoryShot > 0)
                 SaveScreenshot(game, $"{_label}_inventory_{names[_inventoryShot - 1]}");
             if (_inventoryShot == names.Length)
@@ -1347,7 +1347,8 @@ namespace Client.Main.Diagnostics
                     Controls.UI.Ornate.OrnatePointer.DiagnosticPosition = At(322, 665);              // repair button
                     break;
                 case 5: Controls.UI.Ornate.OrnatePointer.DiagnosticPosition = At(80, 358); break;    // first grid item
-                case 6:
+                case 6: Controls.UI.Ornate.OrnatePointer.DiagnosticPosition = At(198, 200); break;   // equipped armour
+                case 7:
                     typeof(InventoryControl).GetField("_isRepairMode", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(inventory, false);
                     state.AddOrUpdateInventoryItem(204, SampleItem(0, 13, 9));
                     state.AddOrUpdateInventoryItem(206, SampleItem(14, 13));
@@ -1363,7 +1364,7 @@ namespace Client.Main.Diagnostics
                     }
                     Controls.UI.Ornate.OrnatePointer.DiagnosticPosition = new Point(640, 700);
                     break;
-                case 7:
+                case 8:
                     scene.OwnPlayerShop?.Hide();
                     scene.PlayerShop?.OpenShop(4242, "Merchant", "Best jewels in Lorencia", new (byte, byte[], uint)[]
                     {

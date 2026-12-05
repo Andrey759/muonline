@@ -680,8 +680,43 @@ namespace Client.Main.Scenes
                         continue;
                     }
 
+                    if (DrawsCursorLast && ReferenceEquals(ctrl, Cursor))
+                    {
+                        _cursorPending = true;
+                        continue;
+                    }
+
                     ctrl.Draw(gameTime);
                 }
+            }
+        }
+
+        /// <summary>
+        /// When true, the cursor is not drawn with the other controls but after everything else: after the scene's
+        /// top-most layers (drag previews) and the controls' after-pass, where the vault, shop, trade and chaos machine
+        /// draw their item tooltips. Otherwise such a tooltip covers the cursor, e.g. the repair hammer.
+        /// </summary>
+        protected virtual bool DrawsCursorLast => false;
+
+        private bool _cursorPending;
+
+        private void DrawPendingCursor(GameTime gameTime)
+        {
+            if (!_cursorPending)
+                return;
+            _cursorPending = false;
+
+            using (new SpriteBatchScope(
+                       GraphicsManager.Instance.Sprite,
+                       SpriteSortMode.Deferred,
+                       BlendState.AlphaBlend,
+                       SamplerState.LinearClamp,
+                       DepthStencilState.None,
+                       null,
+                       null,
+                       UiScaler.SpriteTransform))
+            {
+                Cursor.Draw(gameTime);
             }
         }
 
@@ -714,6 +749,8 @@ namespace Client.Main.Scenes
                 if (child != World && ReferenceEquals(child.Parent, this))
                     child.DrawAfter(gameTime);
             }
+
+            DrawPendingCursor(gameTime);
         }
 
         public override void DrawAfter(GameTime gameTime)
@@ -721,6 +758,7 @@ namespace Client.Main.Scenes
             if (!DeferInterface)
             {
                 base.DrawAfter(gameTime);
+                DrawPendingCursor(gameTime);
                 return;
             }
 
