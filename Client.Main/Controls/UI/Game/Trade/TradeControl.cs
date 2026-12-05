@@ -605,6 +605,9 @@ namespace Client.Main.Controls.UI.Game.Trade
             Client.Main.Graphics.UiRenderTargetPool.Return(_staticSurface);
             _staticSurface = Client.Main.Graphics.UiRenderTargetPool.Rent(gd, WINDOW_WIDTH, WINDOW_HEIGHT);
 
+            // Close the interface pass first: ending it inside the surface would move what it queued (the controls
+            // drawn before this window) into the surface, and they would be missing on screen this frame.
+            using var suspendedBatch = SpriteBatchScope.Suspend();
             var previousTargets = gd.GetRenderTargets();
             gd.SetRenderTarget(_staticSurface);
             gd.Clear(Color.Transparent);

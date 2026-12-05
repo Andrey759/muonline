@@ -168,6 +168,8 @@ namespace Client.Main.Controls.UI.Game
         private GameTime _currentGameTime;
         private bool _wasVisible;
         private bool _closeRequestSent;
+        // Bumped when the window closes: refreshes queued before (the close itself clears the vault items) are dropped.
+        private int _contentGeneration;
         private bool _closeHovered;
         private bool _pendingShow;
         private bool _warmupComplete;
@@ -549,7 +551,7 @@ namespace Client.Main.Controls.UI.Game
 
             if (_characterState != null)
             {
-                _characterState.VaultItemsChanged -= RefreshVaultContent;
+                _characterState.VaultItemsChanged -= OnVaultItemsChanged;
                 _characterState = null;
             }
 
@@ -741,6 +743,9 @@ namespace Client.Main.Controls.UI.Game
             Client.Main.Graphics.UiRenderTargetPool.Return(_staticSurface);
             _staticSurface = Client.Main.Graphics.UiRenderTargetPool.Rent(gd, WINDOW_WIDTH, WINDOW_HEIGHT);
 
+            // Close the interface pass first: ending it inside the surface would move what it queued (the controls
+            // drawn before this window) into the surface, and they would be missing on screen this frame.
+            using var suspendedBatch = SpriteBatchScope.Suspend();
             var previousTargets = gd.GetRenderTargets();
             gd.SetRenderTarget(_staticSurface);
             gd.Clear(Color.Transparent);
@@ -1917,6 +1922,7 @@ namespace Client.Main.Controls.UI.Game
             CancelZenInput();
             SendCloseNpcRequest();
             _characterState?.ClearVaultItems();
+            System.Threading.Interlocked.Increment(ref _contentGeneration);
             _items.Clear();
             _serverSlots.Clear();
             ClearGrid();
@@ -1956,8 +1962,22 @@ namespace Client.Main.Controls.UI.Game
             _characterState = MuGame.Network?.GetCharacterState();
             if (_characterState != null)
             {
-                _characterState.VaultItemsChanged += RefreshVaultContent;
+                _characterState.VaultItemsChanged += OnVaultItemsChanged;
             }
+        }
+
+        // The event comes from the network thread (the item list, a moved item). The grid is rebuilt on the main
+        // thread: rebuilt while the window was drawn, it showed half-empty or broke the frame (the whole interface
+        // vanished for a moment, "Collection was modified" in DrawVaultItems).
+        // A refresh queued before the window closed is dropped: with zen in the vault it would open the window again.
+        private void OnVaultItemsChanged()
+        {
+            int generation = System.Threading.Volatile.Read(ref _contentGeneration);
+            MuGame.ScheduleOnMainThread(() =>
+            {
+                if (generation == System.Threading.Volatile.Read(ref _contentGeneration))
+                    RefreshVaultContent();
+            });
         }
 
         private void RefreshVaultContent()

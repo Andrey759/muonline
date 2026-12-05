@@ -914,12 +914,22 @@ namespace Client.Main.Diagnostics
             PhaseClock.Restart();
         }
 
-        // MU_STRESS_WINDOWS=1: opens the warp list (plain and with a hovered row), then the vault with sample items.
+        // MU_STRESS_WINDOWS=1: opens the warp list (plain and with a hovered row), then the vault with sample items, then
+        // the chaos machine. "chaos_refresh_frame" is the frame right after the chaos machine content changed (as when an
+        // item is moved in): the window renders its cached background then, which must not hide the rest of the interface.
         private static readonly bool WindowsScene = Environment.GetEnvironmentVariable("MU_STRESS_WINDOWS") == "1";
         private static int _windowsShot;
+        private static string _windowsCaptureName;
+        private static int _windowsCaptureFrame;
 
         private static void UpdateWindowsShots(MuGame game, double elapsed)
         {
+            if (_windowsCaptureName != null && MuGame.FrameIndex >= _windowsCaptureFrame)
+            {
+                SaveScreenshot(game, _windowsCaptureName);
+                _windowsCaptureName = null;
+            }
+
             const double first = 4, step = 1.5;
             if (elapsed < first + _windowsShot * step)
                 return;
@@ -930,7 +940,7 @@ namespace Client.Main.Diagnostics
                 return;
             }
 
-            string[] names = { "warp", "warp_hover", "vault" };
+            string[] names = { "warp", "warp_hover", "vault", "chaos", "chaos_after" };
             if (_windowsShot > 0)
                 SaveScreenshot(game, $"{_label}_{names[_windowsShot - 1]}");
             if (_windowsShot == names.Length)
@@ -966,6 +976,30 @@ namespace Client.Main.Diagnostics
                     state.AddOrUpdateVaultItem(40, SampleItem(6, 6, 7));
                     Controls.UI.Game.VaultControl.Instance.SetVaultZen(123_456_789);
                     state.RaiseVaultItemsChanged();
+                    break;
+                case 3:
+                    Controls.UI.Game.VaultControl.Instance.CloseWindow();
+                    var chaosState = MuGame.Network.GetCharacterState();
+                    chaosState.ClearChaosMachineItems();
+                    chaosState.AddOrUpdateChaosMachineItem(0, ExcellentItem(8, 22, 11));   // exc Dark Soul Armor +11, luck
+                    chaosState.AddOrUpdateChaosMachineItem(2, SingleJewel(14, 13));
+                    chaosState.AddOrUpdateChaosMachineItem(3, SingleJewel(14, 13));
+                    chaosState.AddOrUpdateChaosMachineItem(4, SingleJewel(14, 13));
+                    chaosState.AddOrUpdateChaosMachineItem(5, SingleJewel(14, 14));
+                    chaosState.AddOrUpdateChaosMachineItem(6, SingleJewel(14, 14));
+                    chaosState.AddOrUpdateChaosMachineItem(7, SingleJewel(14, 14));
+                    for (byte slot = 16; slot < 21; slot++)
+                        chaosState.AddOrUpdateChaosMachineItem(slot, SingleJewel(12, 15));
+                    Controls.UI.Game.ChaosMixControl.Instance.Show();
+                    break;
+                case 4:
+                    // Same as the client does when the server confirms a moved item: rebuild the content (and the cached
+                    // background) on the main thread; capture the frame that draws it.
+                    typeof(Controls.UI.Game.ChaosMixControl)
+                        .GetMethod("RefreshChaosMachineContent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                        .Invoke(Controls.UI.Game.ChaosMixControl.Instance, null);
+                    _windowsCaptureName = $"{_label}_chaos_refresh_frame";
+                    _windowsCaptureFrame = MuGame.FrameIndex + 1;
                     break;
             }
 
@@ -1021,6 +1055,10 @@ namespace Client.Main.Diagnostics
 
         private static byte[] SampleItem(byte group, short number, byte level = 0, byte flags = 0) =>
             new byte[] { (byte)((group << 4) | ((number >> 8) & 0x0F)), (byte)number, level, 255, flags };
+
+        /// <summary>A single jewel (durability 1), as the chaos machine counts jewels by pieces.</summary>
+        private static byte[] SingleJewel(byte group, short number) =>
+            new byte[] { (byte)((group << 4) | ((number >> 8) & 0x0F)), (byte)number, 0, 1, 0 };
 
         /// <summary>Excellent item with luck: extended item data with the excellent options byte after the flags.</summary>
         private static byte[] ExcellentItem(byte group, short number, byte level = 0) =>

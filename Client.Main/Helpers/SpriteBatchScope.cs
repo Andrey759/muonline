@@ -30,6 +30,43 @@ namespace Client.Main.Helpers
         public static bool BatchIsBegun => Stack.Count > 0;
 
         /// <summary>
+        /// Ends the open batch, so that what it has queued is drawn into the render target bound now, and begins it
+        /// again when the result is disposed. Use it around a switch of the render target inside a draw pass (e.g. a
+        /// window that renders its cached background): otherwise the open batch ends inside the other target, and
+        /// everything queued before - the controls drawn earlier in the pass - lands there and is missing on screen.
+        /// </summary>
+        public static SuspendedBatch Suspend()
+        {
+            var saved = Stack;
+            if (saved.Count == 0)
+                return default;
+
+            ScopeEntry current = saved.Peek();
+            current.State.End(current.Batch);
+            _threadStack = new Stack<ScopeEntry>(8);
+            return new SuspendedBatch(saved);
+        }
+
+        /// <summary>The batches set aside by <see cref="Suspend"/>; disposing begins the open one again.</summary>
+        public readonly struct SuspendedBatch : IDisposable
+        {
+            // Typed as object: the stack holds the private ScopeEntry.
+            private readonly object _saved;
+
+            internal SuspendedBatch(object saved) => _saved = saved;
+
+            public void Dispose()
+            {
+                if (_saved is not Stack<ScopeEntry> saved)
+                    return;
+
+                _threadStack = saved;
+                ScopeEntry current = saved.Peek();
+                current.State.Begin(current.Batch);
+            }
+        }
+
+        /// <summary>
         /// Clears a corrupted nested SpriteBatch scope after a contained render exception.
         /// Only the currently active batch is ended; all bookkeeping entries are then removed
         /// so the next object starts from a known state.
