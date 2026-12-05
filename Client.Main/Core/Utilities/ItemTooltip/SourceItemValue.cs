@@ -19,6 +19,14 @@ namespace Client.Main.Core.Utilities.ItemTooltip
         /// <summary>The base of the repair price is still a third of the buying price, as in the original.</summary>
         private const long RepairBaseDivisor = 3;
 
+        // Personal server (06.12.2026): jewels cost a third of the original price, as the zen income was lowered
+        // to a third. Must match OpenMU config."ItemPriceDefinition" (personal tmp/economy/30-jewel-shop-prices.sql).
+        public const int JewelOfBlessPrice = 3_000_000;
+        public const int JewelOfSoulPrice = 2_000_000;
+        public const int JewelOfChaosPrice = 250_000;
+        public const int JewelOfLifePrice = 15_000_000;
+        public const int JewelOfCreationPrice = 12_000_000;
+
         /// <summary>Dark Horse / Dark Raven pet level from the pet info packet (-1 = unknown, PET_TYPE_NONE).</summary>
         public static long ItemValue(SourceItem ip, int goldType, int petLevel = -1)
     {
@@ -124,23 +132,23 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     }
     else if (ip.Type == ITEM_JEWEL_OF_BLESS)
     {
-        Gold = 9000000;
+        Gold = JewelOfBlessPrice;
     }
     else if (ip.Type == ITEM_JEWEL_OF_SOUL)
     {
-        Gold = 6000000;
+        Gold = JewelOfSoulPrice;
     }
     else if (ip.Type == ITEM_JEWEL_OF_CHAOS)
     {
-        Gold = 810000;
+        Gold = JewelOfChaosPrice;
     }
     else if (ip.Type == ITEM_JEWEL_OF_LIFE)
     {
-        Gold = 45000000;
+        Gold = JewelOfLifePrice;
     }
     else if (ip.Type == ITEM_JEWEL_OF_CREATION)
     {
-        Gold = 36000000;
+        Gold = JewelOfCreationPrice;
     }
     else if (ip.Type == ITEM_POTION + 141)
     {
@@ -792,12 +800,12 @@ EXIT_CALCULATE:
             int Level = p.Level;
             switch (COMGEM.CheckOneItem(p))
             {
-                case COMGEM.eBLESS_C: return 9000000 * (Level + 1) * COMGEM.FIRST;
-                case COMGEM.eSOUL_C: return 6000000 * (Level + 1) * COMGEM.FIRST;
-                case COMGEM.eLIFE_C: return 45000000 * (Level + 1) * COMGEM.FIRST;
-                case COMGEM.eCREATE_C: return 36000000 * (Level + 1) * COMGEM.FIRST;
+                case COMGEM.eBLESS_C: return JewelOfBlessPrice * (Level + 1) * COMGEM.FIRST;
+                case COMGEM.eSOUL_C: return JewelOfSoulPrice * (Level + 1) * COMGEM.FIRST;
+                case COMGEM.eLIFE_C: return JewelOfLifePrice * (Level + 1) * COMGEM.FIRST;
+                case COMGEM.eCREATE_C: return JewelOfCreationPrice * (Level + 1) * COMGEM.FIRST;
                 case COMGEM.ePROTECT_C: return 60000000 * (Level + 1) * COMGEM.FIRST;
-                case COMGEM.eCHAOS_C: return 810000 * (Level + 1) * COMGEM.FIRST;
+                case COMGEM.eCHAOS_C: return JewelOfChaosPrice * (Level + 1) * COMGEM.FIRST;
                 case COMGEM.eGEMSTONE_C:
                 case COMGEM.eHARMONY_C:
                 case COMGEM.eLOW_C:

@@ -309,11 +309,11 @@ namespace Client.Main.Core.Utilities
                     return true;
 
                 // Jewels
-                case (14, 13): price = 9_000_000; return true;     // Jewel of Bless
-                case (14, 14): price = 6_000_000; return true;     // Jewel of Soul
-                case (12, 15): price = 810_000; return true;       // Jewel of Chaos
-                case (14, 16): price = 45_000_000; return true;    // Jewel of Life
-                case (14, 22): price = 36_000_000; return true;    // Jewel of Creation
+                case (14, 13): price = ItemTooltip.SourceItemValue.JewelOfBlessPrice; return true;     // Jewel of Bless
+                case (14, 14): price = ItemTooltip.SourceItemValue.JewelOfSoulPrice; return true;     // Jewel of Soul
+                case (12, 15): price = ItemTooltip.SourceItemValue.JewelOfChaosPrice; return true;       // Jewel of Chaos
+                case (14, 16): price = ItemTooltip.SourceItemValue.JewelOfLifePrice; return true;    // Jewel of Life
+                case (14, 22): price = ItemTooltip.SourceItemValue.JewelOfCreationPrice; return true;    // Jewel of Creation
                 case (14, 31): price = 60_000_000; return true;    // Jewel of Guardian
 
                 // Potions +141/+142/+143/+144
