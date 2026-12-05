@@ -756,6 +756,14 @@ namespace Client.Main.Core.Utilities
         /// <summary>Success rate which each Jewel of Chaos beyond the first adds to a +10 to +15 upgrade, as configured on the server.</summary>
         private const int UpgradeRatePerAdditionalChaosJewel = 5;
 
+        // Rate modifiers of the +10 to +15 upgrades per mixed item, as configured on the server
+        // (SimpleCraftingSettings.SuccessPercentageAdditionFor*).
+        private const int UpgradeRateForLuck = 25;
+        private const int UpgradeRateForExcellentItem = -10;
+        private const int UpgradeRateForAncientItem = -10;
+        private const int UpgradeRateForGuardianItem = -10;
+        private const int UpgradeRateForSocketItem = -20;
+
         private const short JewelOfChaosType = (12 * 512) + 15;
         private const short JewelOfCreationType = (14 * 512) + 22;
 
@@ -777,9 +785,20 @@ namespace Client.Main.Core.Utilities
             {
                 int chaosJewels = mixItems.Where(i => i.Type == JewelOfChaosType).Sum(i => i.Count);
                 upgradeRate += UpgradeRatePerAdditionalChaosJewel * Math.Max(0, chaosJewels - 1);
-                if (mixItems.Any(i => i.MixLuck))
+
+                // Talisman of Luck: +1 % per piece (server: AddPercentage 1, at most 10).
+                upgradeRate += mixItems.Where(i => i.IsCharmItem).Sum(i => i.Count);
+
+                // Per item, as the server's SimpleItemCraftingHandler does: luck +25 %, excellent, ancient and
+                // "380" (guardian) items -10 % each, items with sockets -20 %.
+                foreach (var item in mixItems)
                 {
-                    upgradeRate += 25;
+                    var details = item.SourceItem?.Details ?? default;
+                    if (item.MixLuck) upgradeRate += UpgradeRateForLuck;
+                    if (details.IsExcellent) upgradeRate += UpgradeRateForExcellentItem;
+                    if (details.IsAncient) upgradeRate += UpgradeRateForAncientItem;
+                    if ((item.SpecialItem & MixSpecialItem.Add380Item) != 0) upgradeRate += UpgradeRateForGuardianItem;
+                    if (details.SocketCount > 0) upgradeRate += UpgradeRateForSocketItem;
                 }
 
                 return Math.Clamp(upgradeRate, 0, 100);
