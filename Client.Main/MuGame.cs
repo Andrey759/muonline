@@ -71,6 +71,7 @@ namespace Client.Main
         private static readonly TimeSpan SimulationMaxAcceptedElapsed = TimeSpan.FromMilliseconds(250);
         // Static Fields
         private static Controllers.TaskScheduler _taskScheduler;
+        private static int _exiting; // 1 once the exit handler ran
         private static readonly MainThreadDispatcher _mainThreadDispatcher = new(null, MaxMainThreadActionsPerFrame, MaxMainThreadActionTimePerFrame);
         private static int _mainThreadId;
         private static readonly FrameProfiler _frameProfiler = new();
@@ -1236,14 +1237,21 @@ namespace Client.Main
         protected override void Dispose(bool disposing)
         {
             if (disposing)
-            {
-                DisposeNetworkSafely();   // ← won't be called a second time
-                _taskScheduler?.Dispose();
-                DisposeTelemetrySafely();
-                AppLoggerFactory?.Dispose();
-            }
+                ReleaseOwnResources();
             base.Dispose(disposing);
             Instance = null;
+        }
+
+        /// <summary>
+        /// Closes what has to be shut down properly when the game ends: the server connection, background tasks,
+        /// telemetry and the logs. Safe to call more than once.
+        /// </summary>
+        private void ReleaseOwnResources()
+        {
+            DisposeNetworkSafely();   // ← won't be called a second time
+            Interlocked.Exchange(ref _taskScheduler, null)?.Dispose();
+            DisposeTelemetrySafely();
+            AppLoggerFactory?.Dispose();
         }
 
         // Private Instance Methods
@@ -2492,8 +2500,15 @@ namespace Client.Main
         /// </summary>
         private void OnGameExiting(object sender, EventArgs e)
         {
-            // Dispose the game instance and all resources
-            DisposeInstance();
+            // Exiting is raised inside Game.Tick while the window is still alive, so the game itself (graphics
+            // device, window) is not disposed here. Doing it made closing the borderless window crash: tearing down
+            // the full-screen window sent it messages whose handlers met the disposed device, WinForms opened its
+            // error dialog, the dialog's message loop ticked the half-disposed game again and its second Dispose
+            // threw unhandled. Only what needs a proper shutdown is closed; the process exit frees the rest.
+            if (Interlocked.Exchange(ref _exiting, 1) != 0)
+                return;
+
+            ReleaseOwnResources();
             // Force process exit to avoid lingering background process
             Environment.Exit(0);
         }
