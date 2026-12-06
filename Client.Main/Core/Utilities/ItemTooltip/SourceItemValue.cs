@@ -27,6 +27,86 @@ namespace Client.Main.Core.Utilities.ItemTooltip
         public const int JewelOfLifePrice = 15_000_000;
         public const int JewelOfCreationPrice = 12_000_000;
 
+        // Personal server (06.12.2026): NPC shop prices (everything except equipment and jewels) cost a third of the
+        // original, as the zen income was lowered to a third. Must match OpenMU config."ItemPriceDefinition" /
+        // config."ItemDefinition"."Value" (personal tmp/economy/32-shop-prices.sql). Third(x) is the server's
+        // RoundPrice(x / 3).
+        private static long Third(long original)
+        {
+            long price = original / 3;
+            return price >= 1000 ? price / 100 * 100 : price >= 100 ? price / 10 * 10 : price;
+        }
+
+        private static long ShopPetPrice(long buyingPrice, int goldType)
+            => goldType == 0 ? buyingPrice : buyingPrice / (goldType == 1 ? SellingPriceDivisor : RepairBaseDivisor);
+
+        /// <summary>
+        /// Skill orbs, scrolls and parchments (OpenMU price "Fixed value" = ItemDefinition.Value) and their price,
+        /// by item type (group * 512 + number). Replaces the Money of Item.bmd, which differs from the server's value
+        /// for the Dark Lord parchments.
+        /// </summary>
+        private static readonly System.Collections.Generic.Dictionary<int, long> PersonalFixedPrices = new()
+        {
+        [12 * 512 + 7] = 9600, // Orb of Twisting Slash
+        [12 * 512 + 8] = 260, // Orb of Healing
+        [12 * 512 + 9] = 1000, // Orb of Greater Defense
+        [12 * 512 + 10] = 2300, // Orb of Greater Damage
+        [12 * 512 + 11] = 50, // Orb of Summoning
+        [12 * 512 + 12] = 50000, // Orb of Rageful Blow
+        [12 * 512 + 13] = 3300, // Orb of Impale
+        [12 * 512 + 14] = 14300, // Orb of Greater Fortitude
+        [12 * 512 + 16] = 17000, // Orb of Fire Slash
+        [12 * 512 + 17] = 24000, // Orb of Penetration
+        [12 * 512 + 18] = 65000, // Orb of Ice Arrow
+        [12 * 512 + 19] = 28300, // Orb of Death Stab
+        [12 * 512 + 21] = 38300, // Scroll of FireBurst
+        [12 * 512 + 22] = 125000, // Scroll of Summon
+        [12 * 512 + 23] = 73300, // Scroll of Critical Damage
+        [12 * 512 + 24] = 98300, // Scroll of Electric Spark
+        [12 * 512 + 35] = 100000, // Scroll of Fire Scream
+        [12 * 512 + 44] = 126600, // Crystal of Destruction
+        [12 * 512 + 45] = 126600, // Crystal of Multi-Shot
+        [12 * 512 + 46] = 83300, // Crystal of Recovery
+        [12 * 512 + 47] = 126600, // Crystal of Flame Strike
+        [12 * 512 + 48] = 126600, // Scroll of Chaotic Diseier
+        [15 * 512 + 0] = 5600, // Scroll of Poison
+        [15 * 512 + 1] = 3600, // Scroll of Meteorite
+        [15 * 512 + 2] = 1000, // Scroll of Lighting
+        [15 * 512 + 3] = 100, // Scroll of Fire Ball
+        [15 * 512 + 4] = 7000, // Scroll of Flame
+        [15 * 512 + 5] = 1600, // Scroll of Teleport
+        [15 * 512 + 6] = 4600, // Scroll of Ice
+        [15 * 512 + 7] = 8300, // Scroll of Twister
+        [15 * 512 + 8] = 11600, // Scroll of Evil Spirit
+        [15 * 512 + 9] = 20000, // Scroll of Hellfire
+        [15 * 512 + 10] = 360, // Scroll of Power Wave
+        [15 * 512 + 11] = 33300, // Scroll of Aqua Beam
+        [15 * 512 + 12] = 58300, // Scroll of Cometfall
+        [15 * 512 + 13] = 88300, // Scroll of Inferno
+        [15 * 512 + 14] = 81600, // Scroll of Teleport Ally
+        [15 * 512 + 15] = 45000, // Scroll of Soul Barrier
+        [15 * 512 + 16] = 115000, // Scroll of Decay
+        [15 * 512 + 17] = 105000, // Scroll of Ice Storm
+        [15 * 512 + 18] = 136600, // Scroll of Nova
+        [15 * 512 + 19] = 58300, // Chain Lightning Parchment
+        [15 * 512 + 20] = 33300, // Drain Life Parchment
+        [15 * 512 + 21] = 105000, // Lightning Shock Parchment
+        [15 * 512 + 22] = 81600, // Damage Reflection Parchment
+        [15 * 512 + 23] = 88300, // Berserker Parchment
+        [15 * 512 + 24] = 45000, // Sleep Parchment
+        [15 * 512 + 26] = 136600, // Weakness Parchment
+        [15 * 512 + 27] = 150000, // Innovation Parchment
+        [15 * 512 + 28] = 141600, // Scroll of Wizardry Enhance
+        [15 * 512 + 29] = 126600, // Scroll of Gigantic Storm
+        [15 * 512 + 30] = 58300, // Chain Drive Parchment
+        [15 * 512 + 31] = 115000, // Dark Side Parchment
+        [15 * 512 + 32] = 88300, // Dragon Roar Parchment
+        [15 * 512 + 33] = 115000, // Dragon Slasher Parchment
+        [15 * 512 + 34] = 115000, // Ignore Defense Parchment
+        [15 * 512 + 35] = 88300, // Increase Health Parchment
+        [15 * 512 + 36] = 20000, // Increase Block Parchment
+        };
+
         /// <summary>Dark Horse / Dark Raven pet level from the pet info packet (-1 = unknown, PET_TYPE_NONE).</summary>
         public static long ItemValue(SourceItem ip, int goldType, int petLevel = -1)
     {
@@ -36,9 +116,9 @@ namespace Client.Main.Core.Utilities.ItemTooltip
 
     long Gold = 0;
 
-    if (p.iZen != 0)
+    if (p.iZen != 0 || PersonalFixedPrices.ContainsKey(ip.Type))
     {
-        Gold = p.iZen;
+        Gold = PersonalFixedPrices.TryGetValue(ip.Type, out var personalPrice) ? personalPrice : p.iZen;
 
         if (goldType != 0)
         {
@@ -89,16 +169,16 @@ namespace Client.Main.Core.Utilities.ItemTooltip
         switch (Level)
         {
         case    0:
-            sellMoney = 100;
+            sellMoney = (int)Third(100);
             break;
         case    1:
-            sellMoney = 1400;
+            sellMoney = (int)Third(1400);
             break;
         case    2:
-            sellMoney = 2200;
+            sellMoney = (int)Third(2200);
             break;
         case    3:
-            sellMoney = 3000;
+            sellMoney = (int)Third(3000);
             break;
         }
         if (p.Durability > 0)
@@ -111,16 +191,16 @@ namespace Client.Main.Core.Utilities.ItemTooltip
         switch (Level)
         {
         case    0:
-            sellMoney = 70;
+            sellMoney = (int)Third(70);
             break;
         case    1:
-            sellMoney = 1200;
+            sellMoney = (int)Third(1200);
             break;
         case    2:
-            sellMoney = 2000;
+            sellMoney = (int)Third(2000);
             break;
         case    3:
-            sellMoney = 2800;
+            sellMoney = (int)Third(2800);
             break;
         }
         if (p.Durability > 0)
@@ -198,14 +278,14 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     {
         switch (Level)
         {
-        case 1: Gold = 10000; break;
-        case 2: Gold = 50000; break;
-        case 3: Gold = 100000; break;
-        case 4: Gold = 300000; break;
-        case 5: Gold = 500000; break;
-        case 6: Gold = 800000; break;
-        case 7: Gold = 1000000; break;
-        case 8: Gold = 1200000; break;
+        case 1: Gold = Third(10000); break;
+        case 2: Gold = Third(50000); break;
+        case 3: Gold = Third(100000); break;
+        case 4: Gold = Third(300000); break;
+        case 5: Gold = Third(500000); break;
+        case 6: Gold = Third(800000); break;
+        case 7: Gold = Third(1000000); break;
+        case 8: Gold = Third(1200000); break;
         default:
             Gold = 0;
             break;
@@ -250,7 +330,7 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     }
     else if (ip.Type == ITEM_ARMOR_OF_GUARDSMAN)
     {
-        Gold = 5000;
+        Gold = Third(5000);
     }
     else if (ip.Type == ITEM_POTION + 21)
     {
@@ -268,30 +348,31 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     else if (ip.Type == ITEM_DEVILS_EYE)
     {
         int[] iValue = { 30000, 10000, 50000, 100000, 300000, 500000, 800000, 1000000 };
-        Gold = iValue[Math.Min(Math.Max(0, Level), 7)];
+        Gold = Third(iValue[Math.Min(Math.Max(0, Level), 7)]);
     }
     else if (ip.Type == ITEM_DEVILS_KEY)
     {
         int[] iValue = { 30000, 15000, 75000, 150000, 450000, 750000, 1200000, 1500000 };
-        Gold = iValue[Math.Min(Math.Max(0, Level), 7)];
+        Gold = Third(iValue[Math.Min(Math.Max(0, Level), 7)]);
     }
     else if (ip.Type == ITEM_DEVILS_INVITATION)
     {
-        int[] iValue = { 120000, 60000, 84000, 120000, 180000, 240000, 300000, 180000 };
-        Gold = iValue[Math.Min(Math.Max(0, Level), 7)];
+        // +7 was 180000 here, but the server charged (level - 1) * 60000 = 360000: aligned to the server.
+        int[] iValue = { 120000, 60000, 84000, 120000, 180000, 240000, 300000, 360000 };
+        Gold = Third(iValue[Math.Min(Math.Max(0, Level), 7)]);
     }
     else if (ip.Type == ITEM_OLD_SCROLL || ip.Type == ITEM_ILLUSION_SORCERER_COVENANT || ip.Type == ITEM_SCROLL_OF_BLOOD)
     {
         switch (Level)
         {
-        case 1: Gold = 500000; break;
-        case 2: Gold = 600000; break;
-        case 3: Gold = 800000; break;
-        case 4: Gold = 1000000; break;
-        case 5: Gold = 1200000; break;
-        case 6: Gold = 1400000; break;
+        case 1: Gold = Third(500000); break;
+        case 2: Gold = Third(600000); break;
+        case 3: Gold = Third(800000); break;
+        case 4: Gold = Third(1000000); break;
+        case 5: Gold = Third(1200000); break;
+        case 6: Gold = Third(1400000); break;
         default:
-            Gold = 3000 * 3;
+            Gold = Third(3000 * 3);
             break;
         }
     }
@@ -307,9 +388,9 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     }
     else if (ip.Type == ITEM_ALE)
     {
-        // Personal server: cheap Ale in the potion stores, OpenMU price definition "Ale" = 100
-        // (projects/personal/mu-online/tmp/economy/13-shops-alcohol.sql).
-        Gold = 100;
+        // Personal server: cheap Ale in the potion stores, OpenMU price definition "Ale" = 100, a third since 06.12.2026
+        // (projects/personal/mu-online/tmp/economy/13-shops-alcohol.sql, 32-shop-prices.sql).
+        Gold = Third(100);
     }
     else if (ip.Type == ITEM_POTION + 20)
     {
@@ -329,7 +410,7 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     }
     else if (ip.Type == ITEM_TOWN_PORTAL_SCROLL)
     {
-        Gold = 750;
+        Gold = Third(750);
     }
     else if (ip.Type == ITEM_JEWEL_OF_GUARDIAN)
     {
@@ -413,11 +494,12 @@ namespace Client.Main.Core.Utilities.ItemTooltip
 
         if (ip.Type >= ITEM_POTION && ip.Type <= ITEM_ANTIDOTE)
         {
-            // Personal server: cheap potions sold in stacks of 255. Must match the OpenMU price definitions
-            // "Personal potions" / "Personal large potions" (projects/personal/mu-online/tmp/economy/06-shops.sql).
+            // Personal server: cheap potions sold in stacks of 255, one potion costs a third (06.12.2026). Must match
+            // the OpenMU price definitions "Personal potions" / "Personal large potions"
+            // (projects/personal/mu-online/tmp/economy/06-shops.sql, 32-shop-prices.sql).
             Gold = ip.Type == ITEM_LARGE_HEALING_POTION || ip.Type == ITEM_LARGE_MANA_POTION
-                ? 40 + 16 * Level / 3
-                : p.Value * (long)Math.Pow(2, Level);
+                ? (40 + 16 * Level / 3) / 3
+                : p.Value * (long)Math.Pow(2, Level) / 3;
             Gold *= (long)ip.Durability;
             Gold = Gold >= 1000 ? Gold / 100 * 100 : Gold >= 100 ? Gold / 10 * 10 : Gold; // server RoundPrice
 
@@ -670,11 +752,6 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     case ITEM_POTION + 124:
     case ITEM_PET_PANDA:
     case ITEM_PANDA_TRANSFORMATION_RING:
-    case ITEM_DEMON:
-    case ITEM_SPIRIT_OF_GUARDIAN:
-    case ITEM_HELPER + 0: // Guardian Angel, personal server: symbolic price
-    case ITEM_HELPER + 1: // Imp
-    case ITEM_HELPER + 2: // Horn of Uniria
     case ITEM_HELPER + 109:
     case ITEM_HELPER + 110:
     case ITEM_HELPER + 111:
@@ -683,6 +760,22 @@ namespace Client.Main.Core.Utilities.ItemTooltip
     case ITEM_HELPER + 114:
     case ITEM_HELPER + 115:
         Gold = 1000;
+        break;
+    // Personal server (06.12.2026): the shop pets cost more than the symbolic 1000. Must match the "Value" of the
+    // OpenMU item definitions (personal tmp/economy/32-shop-prices.sql).
+    // This switch comes after the division for the selling price / repair base, so it is done here.
+    case ITEM_HELPER + 0: // Guardian Angel
+        Gold = ShopPetPrice(4000, goldType);
+        break;
+    case ITEM_HELPER + 1: // Imp
+        Gold = ShopPetPrice(7300, goldType);
+        break;
+    case ITEM_HELPER + 2: // Horn of Uniria
+        Gold = ShopPetPrice(5200, goldType);
+        break;
+    case ITEM_DEMON:
+    case ITEM_SPIRIT_OF_GUARDIAN:
+        Gold = ShopPetPrice(60000, goldType);
         break;
     case ITEM_SKELETON_TRANSFORMATION_RING:
     case ITEM_PET_SKELETON:
