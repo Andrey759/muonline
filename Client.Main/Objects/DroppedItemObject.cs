@@ -382,6 +382,22 @@ _modelObj = model;
         }
 
         /// <summary>
+        /// Largest extent (world units, after the 0.6 drop scale) a dropped model may have, by inventory
+        /// footprint. Measured over item.bmd models: 97% of 1x1 items are at most 134 model units long
+        /// (80 on the ground), while Demon is 329, Skeleton pet 217 and Spirit of Guardian 164.
+        /// </summary>
+        private static float GetGroundExtentCap(ItemDefinition definition)
+        {
+            int w = definition?.Width ?? 1;
+            int h = definition?.Height ?? 1;
+            if (w * h <= 1) return 80f;
+            if (w == 1 && h == 2) return 90f;   // claws, small weapons
+            if (w == 2 && h == 2) return 100f;  // armor parts, small cloaks
+            if (w == 2 && h == 3) return 160f;
+            return float.MaxValue;
+        }
+
+        /// <summary>
         /// Positions the model so its lowest vertex touches the ground (parent's Z=0 in local space).
         /// Calculates bounding box directly from model geometry.
         /// </summary>
@@ -403,6 +419,8 @@ _modelObj = model;
             Vector3 min = new Vector3(float.MaxValue);
             Vector3 max = new Vector3(float.MinValue);
             bool hasVertices = false;
+            Vector3 rawMin = new Vector3(float.MaxValue);
+            Vector3 rawMax = new Vector3(float.MinValue);
 
             // Build rotation matrix from model angle
             Matrix rotationMatrix = Matrix.CreateRotationX(model.Angle.X) *
@@ -425,6 +443,8 @@ _modelObj = model;
                     // Vertex position in model's local space
                     Vector3 localPos = new Vector3(vert.Position.X, vert.Position.Y, vert.Position.Z);
                     Vector3 transformedPos = Vector3.Transform(localPos, boneMatrix);
+                    rawMin = Vector3.Min(rawMin, transformedPos);
+                    rawMax = Vector3.Max(rawMax, transformedPos);
 
                     // Apply model rotation
                     Vector3 rotatedPos = Vector3.Transform(transformedPos, rotationMatrix);
@@ -445,6 +465,19 @@ _modelObj = model;
                     new Vector3(-20, -20, 0),
                     new Vector3(20, 20, 40));
                 return;
+            }
+
+            // Oversized models (pets, talismans, ribbon boxes) would dwarf ordinary items lying next
+            // to them at the common 0.6 scale: shrink them to the cap of their inventory footprint.
+            Vector3 rawSize = rawMax - rawMin;
+            float groundExtent = MathF.Max(rawSize.X, MathF.Max(rawSize.Y, rawSize.Z)) * model.Scale;
+            float cap = GetGroundExtentCap(_definition);
+            if (groundExtent > cap)
+            {
+                float shrink = cap / groundExtent;
+                model.Scale *= shrink;
+                min *= shrink;
+                max *= shrink;
             }
 
             // Move model up so its lowest point is at Z=0 (ground level)
