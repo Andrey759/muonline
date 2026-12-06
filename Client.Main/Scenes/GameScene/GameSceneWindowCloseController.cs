@@ -21,12 +21,11 @@ namespace Client.Main.Scenes
         public void OnHeroMoved(object sender, EventArgs e)
         {
             bool npcClosed = false;
-            if (NpcShopControl.Instance.Visible)
+            // Also when the shop is about to open: the conversation ends now, the window must not appear after it.
+            if (NpcShopControl.Instance.CloseWindow()) // sends CloseNpcRequest
             {
                 _logger?.LogInformation("Hero moved, closing NPC shop window.");
-                NpcShopControl.Instance.Visible = false;
                 CloseInventoryIfVisible();
-                SendCloseNpcRequestAsync();
                 npcClosed = true;
             }
 

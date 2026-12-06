@@ -318,6 +318,14 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 bool toChaosMachine = _lastWindow == NpcWindowResponse.NpcWindow.ChaosMachine || isMixResultList || list.Type == StoreItemList.ItemWindow.ChaosMachine;
                 bool toVault = !toChaosMachine && _lastWindow == NpcWindowResponse.NpcWindow.VaultStorage;
 
+                // A shop list that arrives after the conversation has ended (the hero walked on meanwhile) must not
+                // open the shop: the server would reject every purchase from it.
+                if (!toChaosMachine && !toVault && MuGame.Network?.GetCharacterService()?.IsNpcDialogOpen == false)
+                {
+                    _logger.LogInformation("StoreItemList ignored: the NPC conversation has already ended.");
+                    return Task.CompletedTask;
+                }
+
                 if (toChaosMachine)
                 {
                     _characterState.ClearChaosMachineItems();

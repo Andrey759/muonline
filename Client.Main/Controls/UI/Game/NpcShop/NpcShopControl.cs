@@ -998,6 +998,23 @@ namespace Client.Main.Controls.UI.Game
             return null;
         }
 
+        /// <summary>
+        /// Closes the window, or cancels a show that is still pending, and ends the NPC dialog on the server - once.
+        /// Hiding the window from outside left the close request to Update on the next frame, which then ended the
+        /// conversation the hero had already started again with the same NPC: the shop stayed on screen, but the
+        /// server rejected every purchase.
+        /// </summary>
+        public bool CloseWindow()
+        {
+            if (!Visible && !_pendingShow)
+                return false;
+
+            Visible = false;
+            HandleVisibilityLost();
+            _wasVisible = false;
+            return true;
+        }
+
         private void HandleVisibilityLost()
         {
             SendCloseNpcRequest();

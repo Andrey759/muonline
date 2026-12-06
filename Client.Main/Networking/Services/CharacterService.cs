@@ -1356,6 +1356,8 @@ namespace Client.Main.Networking.Services
             ushort masked = (ushort)(npcNetworkId & 0x7FFF);
 
             _logger.LogInformation("Sending TalkToNpcRequest for NPC {NpcId:X4}...", masked);
+            // Set before sending: on a local server the answer (e.g. the shop list) can arrive before SendAsync returns.
+            _npcDialogOpen = true;
             try
             {
                 await _connectionManager.Connection.SendAsync(() =>
@@ -1365,7 +1367,6 @@ namespace Client.Main.Networking.Services
                     packet.NpcId = masked; // BigEndian is handled by the struct
                     return len;
                 });
-                _npcDialogOpen = true;
                 _logger.LogInformation("TalkToNpcRequest sent for NPC {NpcId:X4}.", masked);
             }
             catch (Exception ex)
