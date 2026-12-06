@@ -4,6 +4,7 @@ using Client.Main.Controllers;
 using Client.Main.Models;
 using Microsoft.Xna.Framework.Input;
 using Client.Main.Controls.UI.Game.PauseMenu;
+using Client.Main.Controls.UI.Game.PauseMenu.Settings;
 using Client.Main.Controls.UI.Game.Inventory;
 using Client.Main.Controls.UI.Game.Character;
 using Microsoft.Extensions.Logging;
@@ -213,25 +214,17 @@ namespace Client.Main.Scenes
             // Space bar to pick up nearest item in range
             hotkeys.OnKeyPressed(Keys.Space, PickupNearestItem, when: WhenNotUiInput);
 
-            // Personal server helper: Home = auto farm on the current tile, End = /pick (the server toggles its auto pickup).
+            // Personal server helper: Home = auto farm on the current tile.
             hotkeys.OnKeyPressed(Keys.Home, context => _scene.AutoHelper?.ToggleFarm(), when: WhenNotUiInput);
-            hotkeys.OnKeyPressed(Keys.End, context => SendPickCommand(), when: WhenNotUiInput);
+
+            // F1 = all sound off / back on (Shift+F1 stays a graphics toggle in MuGame).
+            hotkeys.OnKeyPressed(Keys.F1, HotkeyModifiers.None, ToggleAllSound, exactModifiers: true);
         }
 
-        /// <summary>Sends the /pick chat command like a typed message; the server answers in the chat.</summary>
-        private void SendPickCommand()
+        private void ToggleAllSound(HotkeyContext context)
         {
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await MuGame.Network.SendPublicChatMessageAsync("/pick");
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to send /pick");
-                }
-            });
+            bool on = SettingsActions.ToggleAllSound();
+            _chatLog?.AddMessage("System", on ? "Sound: ON" : "Sound: OFF", MessageType.System);
         }
 
         private void TogglePauseMenu(HotkeyContext context)

@@ -17,7 +17,7 @@ namespace Client.Main.Scenes
     /// <para>Auto farm (Home): the hero stays on the tile where it was turned on, casts the selected skill at the
     /// nearest monster in range (like holding the right mouse button), walks back to that tile when pushed away
     /// for a while and drinks the potions of the Q (health) and W (mana) slots below the thresholds.</para>
-    /// <para>Pickup is not done here: the server picks up the drops of killed monsters, toggled by /pick (End key).</para>
+    /// <para>Pickup is not done here: the server picks up the drops of killed monsters, toggled by the /pick chat command.</para>
     /// </summary>
     internal sealed class GameSceneAutoHelper
     {

@@ -204,6 +204,35 @@ namespace Client.Main.Controls.UI.Game.PauseMenu.Settings
             }
         }
 
+        // Music and effects as they were before the last mute; null = turn both on.
+        private static (bool Music, bool Effects)? _audioBeforeMute;
+
+        /// <summary>
+        /// Mutes music and sound effects, or brings back what was on before the mute (both, if the game started muted).
+        /// Saved like a change in the settings window.
+        /// </summary>
+        /// <returns><c>true</c>, if any sound is on afterwards.</returns>
+        public static bool ToggleAllSound()
+        {
+            bool music, effects;
+            if (Constants.BACKGROUND_MUSIC || Constants.SOUND_EFFECTS)
+            {
+                _audioBeforeMute = (Constants.BACKGROUND_MUSIC, Constants.SOUND_EFFECTS);
+                music = effects = false;
+            }
+            else
+            {
+                (music, effects) = _audioBeforeMute ?? (true, true);
+            }
+
+            Constants.SOUND_EFFECTS = effects;
+            SoundController.Instance.ApplySoundEffectsVolume();
+            Constants.BACKGROUND_MUSIC = music;
+            ApplyBackgroundMusicSetting(music);
+            SettingsPersistence.Save();
+            return music || effects;
+        }
+
         public static void ApplyDebugPanelSetting()
         {
             if (MuGame.Instance?.ActiveScene is BaseScene scene && scene.DebugPanel != null)
