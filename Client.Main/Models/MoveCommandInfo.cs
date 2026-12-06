@@ -11,5 +11,8 @@ namespace Client.Main.Models
         public bool IsSelected;
         public bool IsStrifeMap;
         public bool IsEventMap;
+
+        /// <summary>Position in the warp list: the index, or right after the map of a personal server warp.</summary>
+        public double SortKey;
     }
 }

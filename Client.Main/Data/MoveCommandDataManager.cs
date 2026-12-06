@@ -51,6 +51,20 @@ namespace Client.Main.Data
                 _moveCommands = BuildMoveCommandInfos(DefaultMovereqRecords);
             }
 
+            foreach (var warp in PersonalWarps)
+            {
+                _moveCommands.RemoveAll(m => m.Index == warp.Index);
+                _moveCommands.Add(new MoveCommandInfo
+                {
+                    Index = warp.Index,
+                    ServerMapName = warp.Name,
+                    DisplayName = warp.Name,
+                    RequiredLevel = warp.Level,
+                    RequiredZen = warp.Zen,
+                    SortKey = warp.AfterIndex + 0.5,
+                });
+            }
+
             _moveCommands = _moveCommands
                 .OrderBy(m => m.RequiredLevel)
                 .ThenBy(m => m.DisplayName)
@@ -137,7 +151,8 @@ namespace Client.Main.Data
                     DisplayName = displayName,
                     RequiredLevel = record.RequiredLevel,
                     RequiredZen = record.RequiredZen,
-                    IsEventMap = IsEventMap(record.Index)
+                    IsEventMap = IsEventMap(record.Index),
+                    SortKey = normalizedIndex
                 });
             }
 
@@ -212,6 +227,18 @@ namespace Client.Main.Data
 
             return record.Index;
         }
+
+        /// <summary>
+        /// Personal server warps next to bosses, listed right after the warp of their map. The server has the same
+        /// entries in config."WarpInfo" (index, level, cost; gates in tmp/economy/33-boss-warps.sql of the mu-online folder).
+        /// </summary>
+        private static readonly (int Index, int AfterIndex, string Name, int Level, int Zen)[] PersonalWarps =
+        {
+            (200, 13, "Atlans Lizard King", 90, 5000),  // after Atlans3
+            (201, 22, "Tarkan Bosses", 140, 8500),      // after Tarkan2
+            (202, 23, "Icarus Phoenix", 170, 10000),    // after Icarus
+            (203, 27, "Aida Hell Maine", 150, 8500),    // after Aida2
+        };
 
         private static readonly List<MovereqRecord> DefaultMovereqRecords = new()
         {

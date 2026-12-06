@@ -205,7 +205,7 @@ namespace Client.Main.Controls.UI.Game
                 map.CanMove = CanPlayerMoveTo(map, playerState);
                 return map;
             }).ToList();
-            _currentlyDisplayableMaps = _currentlyDisplayableMaps.OrderBy(m => m.Index).ToList();
+            _currentlyDisplayableMaps = _currentlyDisplayableMaps.OrderBy(m => m.SortKey).ToList();
         }
 
         private bool CanPlayerMoveTo(MoveCommandInfo mapInfo, CharacterState playerState)
