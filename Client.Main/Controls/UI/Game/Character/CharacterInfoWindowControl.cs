@@ -1339,6 +1339,7 @@ namespace Client.Main.Controls.UI.Game.Character
                 MaxFruitPoints = state.MaxFruitPoints;
                 UsedNegativeFruitPoints = state.UsedNegativeFruitPoints;
                 MaxNegativeFruitPoints = state.MaxNegativeFruitPoints;
+                Resets = state.Resets;
 
                 var phys = GetPhysicalDamage(state);
                 PhysicalMin = phys.min;
@@ -1395,6 +1396,7 @@ namespace Client.Main.Controls.UI.Game.Character
             public readonly ushort MaxFruitPoints;
             public readonly ushort UsedNegativeFruitPoints;
             public readonly ushort MaxNegativeFruitPoints;
+            public readonly ushort Resets;
             public readonly int PhysicalMin;
             public readonly int PhysicalMax;
             public readonly int MagicalMin;
@@ -1463,6 +1465,7 @@ namespace Client.Main.Controls.UI.Game.Character
                        MaxFruitPoints == other.MaxFruitPoints &&
                        UsedNegativeFruitPoints == other.UsedNegativeFruitPoints &&
                        MaxNegativeFruitPoints == other.MaxNegativeFruitPoints &&
+                       Resets == other.Resets &&
                        PhysicalMin == other.PhysicalMin &&
                        PhysicalMax == other.PhysicalMax &&
                        MagicalMin == other.MagicalMin &&

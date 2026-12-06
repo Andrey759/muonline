@@ -41,6 +41,7 @@ namespace Client.Main.Controls.UI.Game.Character
         private readonly List<OrnateStatCard> _ornateCards = new();
         private readonly List<(string Label, string Value)> _ornateCombat = new();
         private string _ornateName = string.Empty, _ornateClass = string.Empty, _ornateLevel = string.Empty, _ornateExp = string.Empty;
+        private string _ornateResets = string.Empty;
         private string _ornateEmblem = "class_knight";
         private string _ornatePoints = string.Empty;
         private float _ornateExpPct;
@@ -57,6 +58,7 @@ namespace Client.Main.Controls.UI.Game.Character
             _ornateClass = CharacterClassDatabase.GetClassName(s.Class);
             _ornateEmblem = CharacterClasses.EmblemFor(s.Class);
             _ornateLevel = s.MasterLevel > 0 ? $"Level {s.Level}   ·   Master {s.MasterLevel}" : $"Level {s.Level}";
+            _ornateResets = $"Resets {s.Resets}";
 
             ulong previous = s.Level > 1 ? Client.Main.Core.Utilities.ExperienceTable.TotalForLevel(s.Level) : 0;
             ulong inLevel = s.Experience >= previous ? s.Experience - previous : 0;
@@ -260,6 +262,10 @@ namespace Client.Main.Controls.UI.Game.Character
             int textX = medallion.Right + 10;
             int textWidth = area.Right - textX - 12;
             OrnateDraw.Text(sb, _ornateClass, new Vector2(textX, area.Y + 7), 14f, OrnateStyle.Gold, alpha, bold: true);
+            // Reset count on the class line, right-aligned (personal server: resets are on).
+            int classLineHeight = (int)MathF.Ceiling(OrnateDraw.Measure(_ornateClass, 14f).Y);
+            OrnateDraw.TextRight(sb, _ornateResets, new Rectangle(textX, area.Y + 7, textWidth, Math.Max(classLineHeight, 16)),
+                12f, OrnateStyle.TextLight, alpha);
             OrnateDraw.Text(sb, _ornateLevel, new Vector2(textX, area.Y + 26), 12f, OrnateStyle.TextLight, alpha);
 
             // Experience to the next level.

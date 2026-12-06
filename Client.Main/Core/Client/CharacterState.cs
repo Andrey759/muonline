@@ -194,6 +194,9 @@ namespace Client.Main.Core.Client
         public ushort UsedNegativeFruitPoints { get; private set; } = 0;
         public ushort MaxNegativeFruitPoints { get; private set; } = 0;
 
+        // Number of resets, reported by CharacterInformationExtended (F3/03) when entering the game.
+        public ushort Resets { get; set; } = 0;
+
         // Combat speeds (provided by server, Season 6)
         public ushort AttackSpeed { get; private set; } = 0;
         public ushort MagicSpeed { get; private set; } = 0;

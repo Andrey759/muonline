@@ -152,6 +152,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 CharacterHeroState heroState = CharacterHeroState.Normal;
                 uint money = 0;
                 byte direction = 0; // Default direction
+                ushort resets = 0;
 
                 // Parse according to protocol version
                 switch (_targetVersion)
@@ -186,6 +187,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                             usedNegativeFruitPoints = info.UsedNegativeFruitPoints;
                             maxNegativeFruitPoints = info.MaxNegativeFruitPoints;
                             inventoryExpansion = info.InventoryExtensions;
+                            resets = info.Resets;
                             // Note: CharacterInformationExtended (S6) does not have a direction field. Client might get it from MapChange or default.
                         }
                         else if (packet.Length >= CharacterInformation.Length)
@@ -304,6 +306,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     usedNegativeFruitPoints,
                     maxNegativeFruitPoints);
                 _characterState.InventoryExpansionState = inventoryExpansion;
+                _characterState.Resets = resets;
                 _characterState.UpdateAttackSpeeds(attackSpeed, magicSpeed, maxAttackSpeed);
 
                 _logger.LogInformation(
