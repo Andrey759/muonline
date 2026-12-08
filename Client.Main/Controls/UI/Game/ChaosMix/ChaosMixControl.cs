@@ -850,7 +850,9 @@ namespace Client.Main.Controls.UI.Game
 
             if (_draggedItem == null)
             {
-                if (_hoveredItem != null)
+                // The server mixes at once, so during the mixing pause the box items no longer exist there: a move of
+                // one of them fails.
+                if (_hoveredItem != null && !_mixInProgress)
                 {
                     BeginDrag(_hoveredItem);
                     Scene?.SetMouseInputConsumed();
@@ -866,6 +868,12 @@ namespace Client.Main.Controls.UI.Game
         {
             if (_mixInProgress)
             {
+                return;
+            }
+
+            if (_draggedItem != null)
+            {
+                RequestDialog.ShowInfo("Place the picked item back before mixing.");
                 return;
             }
 

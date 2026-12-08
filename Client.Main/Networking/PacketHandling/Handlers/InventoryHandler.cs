@@ -449,10 +449,12 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                             gameScene?.ChatLog?.AddMessage("System", "Moving the item failed.", Client.Main.Models.MessageType.Error);
                         });
                     }
-                    // Chaos machine storage move failed
+                    // Chaos machine storage move failed. The state keeps the item until the server confirms a move, so
+                    // the box is redrawn from that copy. The answer's item data is not used: when the server no longer
+                    // has the item (a mix consumed it), it leaves those bytes unfilled, and restoring them put a
+                    // phantom Kris +0 into the box that could be neither moved nor left behind.
                     else if (_characterState.TryConsumePendingChaosMachineMove(out var cFrom, out var cTo))
                     {
-                        _characterState.AddOrUpdateChaosMachineItem(cFrom, itemData);
                         _characterState.RaiseChaosMachineItemsChanged();
                         _logger.LogWarning("Chaos machine move failed. Restored item at slot {From}", cFrom);
 
