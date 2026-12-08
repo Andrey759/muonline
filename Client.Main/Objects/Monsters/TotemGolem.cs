@@ -24,6 +24,10 @@ namespace Client.Main.Objects.Monsters
 
         public TotemGolem()
         {
+            // The model is about 1900 units tall (a human monster is about 200), so the default 0.9 made it nine
+            // times the height of a character and it covered the whole screen in Elbeland. 0.25 gives about 480:
+            // a tree golem two and a half times a character's height, between Kundun and Great Drakan.
+            Scale = 0.25f;
         }
 
         public override async Task Load()
