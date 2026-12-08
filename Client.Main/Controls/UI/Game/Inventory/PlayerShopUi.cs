@@ -120,7 +120,8 @@ namespace Client.Main.Controls.UI.Game.Inventory
             string name = item.Definition?.Name ?? "Unknown item";
             if (item.Details.IsExcellent) name = "Excellent " + name;
             else if (item.Details.IsAncient) name = "Ancient " + name;
-            if (item.Details.Level > 0) name += $" +{item.Details.Level}";
+            int level = ItemGridRenderHelper.DisplayLevel(item);
+            if (level > 0) name += $" +{level}";
             return name;
         }
 
@@ -264,7 +265,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 ItemGridRenderHelper.DrawItemStackCount(sb, GraphicsManager.Instance.Font, rect, item.Durability, ModernHudTheme.TextGold, alpha);
 
             if (ItemGridRenderHelper.ShowsLevelBadge(item))
-                ItemGridRenderHelper.DrawItemLevelBadge(sb, pixel, GraphicsManager.Instance.Font, rect, item.Details.Level,
+                ItemGridRenderHelper.DrawItemLevelBadge(sb, pixel, GraphicsManager.Instance.Font, rect, ItemGridRenderHelper.DisplayLevel(item),
                     _ => ItemGridRenderHelper.LevelBadgeColor(item),
                     new Color(0, 0, 0, 180) * alpha);
         }

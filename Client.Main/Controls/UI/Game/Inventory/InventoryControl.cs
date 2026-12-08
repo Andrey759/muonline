@@ -2372,9 +2372,10 @@ namespace Client.Main.Controls.UI.Game.Inventory
             }
 
             string name = item.Definition?.Name ?? ItemDatabase.GetItemName(item.RawData) ?? "item";
-            if (item.Details.Level > 0)
+            int level = ItemGridRenderHelper.DisplayLevel(item);
+            if (level > 0)
             {
-                name += $" +{item.Details.Level}";
+                name += $" +{level}";
             }
 
             if (item.Definition?.BaseDurability == 0 && item.Definition.MagicDurability == 0 && item.Durability > 1)
@@ -2627,7 +2628,7 @@ namespace Client.Main.Controls.UI.Game.Inventory
                 // Level indicator
                 if (ItemGridRenderHelper.ShowsLevelBadge(item))
                 {
-                    ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, itemRect, item.Details.Level,
+                    ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, itemRect, ItemGridRenderHelper.DisplayLevel(item),
                                        _ => ItemGridRenderHelper.LevelBadgeColor(item),
                                        new Color(0, 0, 0, 180));
                 }

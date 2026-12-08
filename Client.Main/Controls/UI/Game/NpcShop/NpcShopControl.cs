@@ -803,7 +803,7 @@ namespace Client.Main.Controls.UI.Game
                     ItemGridRenderHelper.DrawItemStackCount(spriteBatch, font, rect, item.Durability, Theme.TextGold, Alpha);
                 }
 
-                ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, GraphicsManager.Instance.Pixel, font, rect, ItemGridRenderHelper.ShowsLevelBadge(item) ? item.Details.Level : 0,
+                ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, GraphicsManager.Instance.Pixel, font, rect, ItemGridRenderHelper.ShowsLevelBadge(item) ? ItemGridRenderHelper.DisplayLevel(item) : 0,
                _ => ItemGridRenderHelper.LevelBadgeColor(item),
                new Color(0, 0, 0, 180));
 

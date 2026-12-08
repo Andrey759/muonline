@@ -1031,7 +1031,7 @@ namespace Client.Main.Controls.UI.Game.Trade
 
                 if (font != null && ItemGridRenderHelper.ShowsLevelBadge(item))
                 {
-                    ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, rect, item.Details.Level,
+                    ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, rect, ItemGridRenderHelper.DisplayLevel(item),
                                        _ => ItemGridRenderHelper.LevelBadgeColor(item),
                                        new Color(0, 0, 0, 180));
                 }
@@ -1089,7 +1089,7 @@ namespace Client.Main.Controls.UI.Game.Trade
 
                 if (font != null && ItemGridRenderHelper.ShowsLevelBadge(item))
                 {
-                    ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, rect, item.Details.Level,
+                    ItemGridRenderHelper.DrawItemLevelBadge(spriteBatch, pixel, font, rect, ItemGridRenderHelper.DisplayLevel(item),
                                        _ => ItemGridRenderHelper.LevelBadgeColor(item),
                                        new Color(0, 0, 0, 180));
                 }

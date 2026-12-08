@@ -195,7 +195,7 @@ namespace Client.Main.Objects
             }
 
             _itemDetails = itemDetails;
-            DisplayName = FormatItemDisplayName(baseName, itemDetails);
+            DisplayName = FormatItemDisplayName(baseName, itemDetails, _definition);
             _labelColor = GetLabelColor(scope, itemDetails);
         }
 
@@ -739,14 +739,15 @@ _modelObj = model;
             _log.LogDebug("Pickup request sent for {RawId:X4} ({DisplayName})", RawId, DisplayName);
         }
 
-        private string FormatItemDisplayName(string baseName, ItemDatabase.ItemDetails details)
+        private string FormatItemDisplayName(string baseName, ItemDatabase.ItemDetails details, ItemDefinition definition)
         {
             var sb = new StringBuilder();
 
             if (details.IsExcellent) sb.Append("Excellent ");
             sb.Append(baseName);
 
-            if (details.Level > 0) sb.Append($" +{details.Level}");
+            int level = definition == null ? details.Level : ItemDatabase.GetDisplayLevel(definition.Group, definition.Id, details.Level);
+            if (level > 0) sb.Append($" +{level}");
             if (details.OptionLevel > 0) sb.Append($" +Options{details.OptionLevel * 4}");
             if (details.HasLuck) sb.Append(" +Luck");
             if (details.HasSkill) sb.Append(" +Skill");

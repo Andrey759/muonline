@@ -1,6 +1,7 @@
 using System;
 using Client.Main.Content;
 using Client.Main.Controllers;
+using Client.Main.Core.Utilities;
 using Client.Main.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -103,8 +104,14 @@ namespace Client.Main.Controls.UI.Game.Common
 
         /// <summary>Stackable items (potions, ammo) show their count in the corner; their level stays in the tooltip.</summary>
         public static bool ShowsLevelBadge(InventoryItem item) =>
-            item != null && item.Details.Level > 0 && item.Definition != null &&
+            item != null && DisplayLevel(item) > 0 && item.Definition != null &&
             !(item.Definition.BaseDurability == 0 && item.Definition.MagicDurability == 0);
+
+        /// <summary>Level to show for the item: packed jewels of 10/20/30 are +1/+2/+3.</summary>
+        public static int DisplayLevel(InventoryItem item) =>
+            item?.Definition == null
+                ? item?.Details.Level ?? 0
+                : ItemDatabase.GetDisplayLevel(item.Definition.Group, item.Definition.Id, item.Details.Level);
 
         /// <summary>Level badge colour like the item name: excellent green, ancient blue, +7 and higher gold.</summary>
         public static Color LevelBadgeColor(InventoryItem item)

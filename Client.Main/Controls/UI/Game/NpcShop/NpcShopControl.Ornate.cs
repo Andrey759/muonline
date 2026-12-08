@@ -117,7 +117,7 @@ namespace Client.Main.Controls.UI.Game
                 if (font != null && item.Definition.BaseDurability == 0 && item.Definition.MagicDurability == 0 && item.Durability > 1)
                     ItemGridRenderHelper.DrawItemStackCount(sb, font, rect, item.Durability, Theme.TextGold, alpha);
 
-                ItemGridRenderHelper.DrawItemLevelBadge(sb, pixel, font, rect, ItemGridRenderHelper.ShowsLevelBadge(item) ? item.Details.Level : 0,
+                ItemGridRenderHelper.DrawItemLevelBadge(sb, pixel, font, rect, ItemGridRenderHelper.ShowsLevelBadge(item) ? ItemGridRenderHelper.DisplayLevel(item) : 0,
                     _ => ItemGridRenderHelper.LevelBadgeColor(item),
                     new Color(0, 0, 0, 180));
             }

@@ -179,6 +179,17 @@ namespace Client.Main.Core.Utilities
 
         #region Public API ------------------------------------------------------
 
+        /// <summary>Whether the item is one of Lahap's packed jewels.</summary>
+        public static bool IsPackedJewel(int group, int id) =>
+            group == 12 && Array.Exists(PackedJewels, p => p.Pack == id);
+
+        /// <summary>
+        /// Level to show for an item. Packs of 10/20/30 jewels have item level 0/1/2 and are shown as +1/+2/+3, as in
+        /// the item tooltip: otherwise a pack of 10 looked like a single jewel.
+        /// </summary>
+        public static int GetDisplayLevel(int group, int id, int level) =>
+            IsPackedJewel(group, id) ? level + 1 : level;
+
         public static ItemDefinition GetItemDefinition(byte group, short id)
         {
             Definitions.TryGetValue((group, id), out var def);
