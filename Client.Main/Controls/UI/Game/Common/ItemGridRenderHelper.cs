@@ -102,10 +102,15 @@ namespace Client.Main.Controls.UI.Game.Common
                                    0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
         }
 
-        /// <summary>Stackable items (potions, ammo) show their count in the corner; their level stays in the tooltip.</summary>
+        /// <summary>
+        /// Stackable items (potions, ammo) show their count in the corner; their level stays in the tooltip. Packed
+        /// jewels always show their level: most of them take the zero durability of their single jewel (group 14, like
+        /// potions), so they looked stackable and a pack of 10 Bless or Soul had no badge.
+        /// </summary>
         public static bool ShowsLevelBadge(InventoryItem item) =>
-            item != null && DisplayLevel(item) > 0 && item.Definition != null &&
-            !(item.Definition.BaseDurability == 0 && item.Definition.MagicDurability == 0);
+            item?.Definition != null && DisplayLevel(item) > 0 &&
+            (ItemDatabase.IsPackedJewel(item.Definition.Group, item.Definition.Id) ||
+             !(item.Definition.BaseDurability == 0 && item.Definition.MagicDurability == 0));
 
         /// <summary>Level to show for the item: packed jewels of 10/20/30 are +1/+2/+3.</summary>
         public static int DisplayLevel(InventoryItem item) =>
