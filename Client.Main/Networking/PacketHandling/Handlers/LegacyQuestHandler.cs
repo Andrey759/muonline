@@ -703,10 +703,12 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     prerequisiteState = LegacyQuestState.Complete;
                     return true;
                 case 2: // Marlon - ring
+                    minLevel = 220;
                     minZen = 3_000_000;
                     return true;
                 case 3: // Marlon - dark stone / combo
-                    minZen = 3_000_000;
+                    minLevel = 220;
+                    minZen = 2_000_000;
                     prerequisiteQuestIndex = 2;
                     prerequisiteState = LegacyQuestState.Complete;
                     return true;
