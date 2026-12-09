@@ -51,73 +51,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                     _characterState.UpdateLegacyQuestStateGroup(questIndex, dialog.State);
                 }
 
-                var state = _characterState.GetLegacyQuestState(questIndex);
-                bool canProceed = state != LegacyQuestState.Complete && state != LegacyQuestState.Undefined;
-                bool meetsRequirements = CheckAllRequirements(questIndex, _characterState, out var blockReason);
-
-                var questData = BuildQuestData(questIndex, state, _characterState, blockReason);
-
-                MuGame.ScheduleOnMainThread(() =>
-                {
-                    bool shouldSendCloseNpc = true;
-                    var questDialog = QuestDialogControl.Instance;
-
-                    // Always show two buttons for legacy quests (Continue/Close)
-                    // Only show single OK for completed quests
-                    bool isCompleted = state == LegacyQuestState.Complete;
-
-                    _logger.LogInformation("Quest dialog: questIndex={QuestIndex}, state={State}, isCompleted={IsCompleted}",
-                        questIndex, state, isCompleted);
-
-                    questDialog.ShowQuest(
-                        questData,
-                        canProceed: !isCompleted, // Two buttons unless completed
-                        onAccept: () =>
-                        {
-                            _logger.LogInformation("onAccept callback invoked! isCompleted={IsCompleted}", isCompleted);
-
-                            try
-                            {
-                                if (!isCompleted)
-                                {
-                                    // SourceMain behavior: don't send proceed when requirements are missing.
-                                    // This prevents the NPC dialog from getting stuck "open" on the server.
-                                    if (!CheckAllRequirements(questIndex, _characterState, out var requirementError))
-                                    {
-                                        shouldSendCloseNpc = true;
-                                        if (!string.IsNullOrWhiteSpace(requirementError))
-                                        {
-                                            MuGame.ScheduleOnMainThread(() => RequestDialog.ShowInfo(requirementError));
-                                        }
-                                        return;
-                                    }
-
-                                    // Requirements met -> proceed (keep NPC dialog open until server responds).
-                                    shouldSendCloseNpc = false;
-                                    _logger.LogInformation("Sending LegacyQuestProceedRequest for questIndex={QuestIndex}", questIndex);
-                                    Task.Run(async () =>
-                                    {
-                                        try
-                                        {
-                                            await _characterService.SendLegacyQuestProceedRequestAsync(questIndex);
-                                            _logger.LogInformation("LegacyQuestProceedRequest sent successfully");
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            _logger.LogError(ex, "Error in SendLegacyQuestProceedRequestAsync");
-                                        }
-                                    });
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogError(ex, "Error in onAccept callback");
-                            }
-                        },
-                        onReject: null);
-
-                    AttachNpcCloseOnQuestDialogClosed(questDialog, () => shouldSendCloseNpc);
-                });
+                ShowLegacyQuestDialog(questIndex);
             }
             catch (Exception ex)
             {
@@ -125,6 +59,80 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             }
 
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Shows the dialog of a legacy quest with Continue/Close, as when talking to its NPC. Continue sends the
+        /// proceed request when the client side requirements are met.
+        /// </summary>
+        private void ShowLegacyQuestDialog(byte questIndex)
+        {
+            var state = _characterState.GetLegacyQuestState(questIndex);
+            CheckAllRequirements(questIndex, _characterState, out var blockReason);
+
+            var questData = BuildQuestData(questIndex, state, _characterState, blockReason);
+
+            MuGame.ScheduleOnMainThread(() =>
+            {
+                bool shouldSendCloseNpc = true;
+                var questDialog = QuestDialogControl.Instance;
+
+                // Always show two buttons for legacy quests (Continue/Close)
+                // Only show single OK for completed quests
+                bool isCompleted = state == LegacyQuestState.Complete;
+
+                _logger.LogInformation("Quest dialog: questIndex={QuestIndex}, state={State}, isCompleted={IsCompleted}",
+                    questIndex, state, isCompleted);
+
+                questDialog.ShowQuest(
+                    questData,
+                    canProceed: !isCompleted, // Two buttons unless completed
+                    onAccept: () =>
+                    {
+                        _logger.LogInformation("onAccept callback invoked! isCompleted={IsCompleted}", isCompleted);
+
+                        try
+                        {
+                            if (!isCompleted)
+                            {
+                                // SourceMain behavior: don't send proceed when requirements are missing.
+                                // This prevents the NPC dialog from getting stuck "open" on the server.
+                                if (!CheckAllRequirements(questIndex, _characterState, out var requirementError))
+                                {
+                                    shouldSendCloseNpc = true;
+                                    if (!string.IsNullOrWhiteSpace(requirementError))
+                                    {
+                                        MuGame.ScheduleOnMainThread(() => RequestDialog.ShowInfo(requirementError));
+                                    }
+                                    return;
+                                }
+
+                                // Requirements met -> proceed (keep NPC dialog open until server responds).
+                                shouldSendCloseNpc = false;
+                                _logger.LogInformation("Sending LegacyQuestProceedRequest for questIndex={QuestIndex}", questIndex);
+                                Task.Run(async () =>
+                                {
+                                    try
+                                    {
+                                        await _characterService.SendLegacyQuestProceedRequestAsync(questIndex);
+                                        _logger.LogInformation("LegacyQuestProceedRequest sent successfully");
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        _logger.LogError(ex, "Error in SendLegacyQuestProceedRequestAsync");
+                                    }
+                                });
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "Error in onAccept callback");
+                        }
+                    },
+                    onReject: null);
+
+                AttachNpcCloseOnQuestDialogClosed(questDialog, () => shouldSendCloseNpc);
+            });
         }
 
         [PacketHandler(0xA2, PacketRouter.NoSubCode)] // LegacySetQuestStateResponse
@@ -135,7 +143,44 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 var res = new LegacySetQuestStateResponse(packet);
                 _characterState.UpdateLegacyQuestStateGroup(res.QuestIndex, res.NewState);
 
-                if (res.Result == 0)
+                if (res.Result == 0 && _characterState.GetLegacyQuestState(res.QuestIndex) == LegacyQuestState.Complete)
+                {
+                    // The stage was handed in. Show what comes next, as talking to the NPC again would: the next stage
+                    // of this NPC, or that the quest is done. Showing the finished stage again only listed its
+                    // requirements with the items and zen already taken.
+                    MuGame.ScheduleOnMainThread(() =>
+                    {
+                        var scene = MuGame.Instance?.ActiveScene as GameScene;
+                        scene?.ChatLog?.AddMessage("System", "Quest: stage completed.", MessageType.System);
+                    });
+
+                    if (GetNextStage(res.QuestIndex, _characterState) is { } nextStage
+                        && _characterState.GetLegacyQuestState(nextStage) == LegacyQuestState.Inactive)
+                    {
+                        ShowLegacyQuestDialog(nextStage);
+                    }
+                    else
+                    {
+                        var completedData = new QuestDialogControl.QuestData
+                        {
+                            QuestIndex = res.QuestIndex,
+                            Title = GetQuestTitle(res.QuestIndex),
+                            NpcName = GetNpcName(res.QuestIndex),
+                            Description = "Quest completed.",
+                            StateText = FormatState(LegacyQuestState.Complete),
+                            State = LegacyQuestState.Complete,
+                            CanProceed = false
+                        };
+
+                        MuGame.ScheduleOnMainThread(() =>
+                        {
+                            var questDialog = QuestDialogControl.Instance;
+                            questDialog.ShowInfo(completedData);
+                            AttachNpcCloseOnQuestDialogClosed(questDialog, shouldSendCloseNpc: null);
+                        });
+                    }
+                }
+                else if (res.Result == 0)
                 {
                     var state = _characterState.GetLegacyQuestState(res.QuestIndex);
                     var questData = BuildQuestData(res.QuestIndex, state, _characterState, null);
@@ -321,6 +366,20 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 BlockReason = blockReason
             };
         }
+
+        /// <summary>
+        /// Gets the next stage at the same NPC after a finished one, if the class has it: Sebina 0 → 1, Marlon 2 → 3
+        /// (the Dark Stone only for knights), Devin 4 → 5 → 6.
+        /// </summary>
+        private static byte? GetNextStage(byte questIndex, CharacterState characterState) => questIndex switch
+        {
+            0 => 1,
+            2 when characterState.Class is CharacterClassNumber.DarkKnight or CharacterClassNumber.BladeKnight
+                or CharacterClassNumber.BladeMaster => 3,
+            4 => 5,
+            5 => 6,
+            _ => null
+        };
 
         private static string GetQuestTitle(byte questIndex) => questIndex switch
         {
