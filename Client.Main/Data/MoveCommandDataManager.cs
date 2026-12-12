@@ -16,6 +16,9 @@ namespace Client.Main.Data
         public static MoveCommandDataManager Instance => _instance ??= new MoveCommandDataManager();
 
         private List<MoveCommandInfo> _moveCommands;
+        private List<MoveCommandInfo> _serverMoveCommands;
+
+        public int Revision { get; private set; }
 
         private readonly struct MovereqRecord
         {
@@ -51,20 +54,6 @@ namespace Client.Main.Data
                 _moveCommands = BuildMoveCommandInfos(DefaultMovereqRecords);
             }
 
-            foreach (var warp in PersonalWarps)
-            {
-                _moveCommands.RemoveAll(m => m.Index == warp.Index);
-                _moveCommands.Add(new MoveCommandInfo
-                {
-                    Index = warp.Index,
-                    ServerMapName = warp.Name,
-                    DisplayName = warp.Name,
-                    RequiredLevel = warp.Level,
-                    RequiredZen = warp.Zen,
-                    SortKey = warp.AfterIndex + 0.5,
-                });
-            }
-
             _moveCommands = _moveCommands
                 .OrderBy(m => m.RequiredLevel)
                 .ThenBy(m => m.DisplayName)
@@ -73,7 +62,59 @@ namespace Client.Main.Data
 
         public List<MoveCommandInfo> GetMoveCommandDataList()
         {
-            return _moveCommands.ToList();
+            return (_serverMoveCommands ?? _moveCommands).ToList();
+        }
+
+        /// <summary>
+        /// Takes the warp list of the server (WarpListExtended), which the warp window then offers instead of the
+        /// data files: those follow Webzen's list, whose indices and entries differ from the server's (e.g. Barracks
+        /// 131 or Vulcanus as 37 aren't server warps, Crywolf is GM-only there). The names stay the ones of the data
+        /// files where they have the index. The warps of one map are listed together, in the order of their first
+        /// index, so a later warp of a map (like the personal server's boss warps 200-203) follows that map.
+        /// </summary>
+        public void SetServerWarpList(List<MoveCommandInfo> warps)
+        {
+            var firstIndexOfMap = warps
+                .GroupBy(w => w.MapNumber)
+                .ToDictionary(g => g.Key, g => g.Min(w => w.Index));
+
+            for (int i = 0; i < warps.Count; i++)
+            {
+                var server = warps[i];
+                var local = _moveCommands.Find(map => map.Index == server.Index);
+                server.ServerMapName = local.ServerMapName ?? server.ServerMapName;
+                server.DisplayName = local.DisplayName ?? server.DisplayName;
+                server.IsEventMap = local.IsEventMap;
+                server.IsStrifeMap = local.IsStrifeMap;
+                server.SortKey = firstIndexOfMap[server.MapNumber] + server.Index / 100000.0;
+                warps[i] = server;
+            }
+
+            _serverMoveCommands = warps;
+            Revision++;
+        }
+
+        public void SetServerWarpRequirements(Dictionary<int, (int MasterLevel, uint Resets)> requirements)
+        {
+            if (_serverMoveCommands == null) return;
+
+            for (int i = 0; i < _serverMoveCommands.Count; i++)
+            {
+                var warp = _serverMoveCommands[i];
+                var requirement = requirements.GetValueOrDefault(warp.Index);
+                warp.RequiredMasterLevel = requirement.MasterLevel;
+                warp.RequiredResets = requirement.Resets;
+                _serverMoveCommands[i] = warp;
+            }
+
+            Revision++;
+        }
+
+        public void ClearServerWarpList()
+        {
+            if (_serverMoveCommands == null) return;
+            _serverMoveCommands = null;
+            Revision++;
         }
 
         private static bool TryLoadFromMovereq(out List<MoveCommandInfo> moveCommands)
@@ -227,18 +268,6 @@ namespace Client.Main.Data
 
             return record.Index;
         }
-
-        /// <summary>
-        /// Personal server warps next to bosses, listed right after the warp of their map. The server has the same
-        /// entries in config."WarpInfo" (index, level, cost; gates in tmp/economy/33-boss-warps.sql of the mu-online folder).
-        /// </summary>
-        private static readonly (int Index, int AfterIndex, string Name, int Level, int Zen)[] PersonalWarps =
-        {
-            (200, 13, "Atlans Lizard King", 90, 5000),  // after Atlans3
-            (201, 22, "Tarkan Bosses", 140, 8500),      // after Tarkan2
-            (202, 23, "Icarus Phoenix", 170, 10000),    // after Icarus
-            (203, 27, "Aida Hell Maine", 150, 8500),    // after Aida2
-        };
 
         private static readonly List<MovereqRecord> DefaultMovereqRecords = new()
         {

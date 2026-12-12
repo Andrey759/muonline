@@ -715,6 +715,8 @@ namespace Client.Main.Networking
 
             MuGame.ScheduleOnMainThread(() =>
             {
+                // The server sends its warp list again when a character enters the game.
+                Data.MoveCommandDataManager.Instance.ClearServerWarpList();
                 try
                 {
                     LogoutResponseReceived?.Invoke(this, type);
