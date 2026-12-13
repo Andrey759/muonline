@@ -271,6 +271,20 @@ namespace Client.Main.Controls.UI.Game.Quest
             ShowQuest(data, canProceed: false);
         }
 
+        /// <summary>
+        /// Replaces the shown data of the open dialog of the same quest (e.g. when the kill counts arrive after the
+        /// dialog), keeping its buttons and position. Does nothing when another quest or no dialog is shown.
+        /// </summary>
+        public void UpdateQuestData(QuestData data)
+        {
+            if (!Visible || _questData == null || data == null || _questData.QuestIndex != data.QuestIndex)
+                return;
+
+            _questData = data;
+            RecalculateLayout();
+            InvalidateStaticSurface();
+        }
+
         public void Close()
         {
             Visible = false;

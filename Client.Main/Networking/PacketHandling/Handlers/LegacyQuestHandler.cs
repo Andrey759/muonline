@@ -1,4 +1,6 @@
 using System;
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -26,6 +28,12 @@ namespace Client.Main.Networking.PacketHandling.Handlers
         private readonly ILogger<LegacyQuestHandler> _logger;
         private readonly CharacterState _characterState;
         private readonly CharacterService _characterService;
+
+        /// <summary>
+        /// The kill counts of the quests with monster kill requirements (Devin's stages 5 and 6) by quest index and
+        /// monster number, as the server sends them right after the quest dialog (LegacyQuestMonsterKillInfo).
+        /// </summary>
+        private readonly ConcurrentDictionary<byte, IReadOnlyDictionary<int, int>> _monsterKills = new();
 
         public LegacyQuestHandler(
             ILoggerFactory loggerFactory,
@@ -68,9 +76,9 @@ namespace Client.Main.Networking.PacketHandling.Handlers
         private void ShowLegacyQuestDialog(byte questIndex)
         {
             var state = _characterState.GetLegacyQuestState(questIndex);
-            CheckAllRequirements(questIndex, _characterState, out var blockReason);
+            CheckAllRequirements(questIndex, _characterState, GetKills(questIndex), out var blockReason);
 
-            var questData = BuildQuestData(questIndex, state, _characterState, blockReason);
+            var questData = BuildQuestData(questIndex, state, _characterState, blockReason, GetKills(questIndex));
 
             MuGame.ScheduleOnMainThread(() =>
             {
@@ -97,7 +105,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                             {
                                 // SourceMain behavior: don't send proceed when requirements are missing.
                                 // This prevents the NPC dialog from getting stuck "open" on the server.
-                                if (!CheckAllRequirements(questIndex, _characterState, out var requirementError))
+                                if (!CheckAllRequirements(questIndex, _characterState, GetKills(questIndex), out var requirementError))
                                 {
                                     shouldSendCloseNpc = true;
                                     if (!string.IsNullOrWhiteSpace(requirementError))
@@ -183,7 +191,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 else if (res.Result == 0)
                 {
                     var state = _characterState.GetLegacyQuestState(res.QuestIndex);
-                    var questData = BuildQuestData(res.QuestIndex, state, _characterState, null);
+                    var questData = BuildQuestData(res.QuestIndex, state, _characterState, null, GetKills(res.QuestIndex));
 
                     MuGame.ScheduleOnMainThread(() =>
                     {
@@ -289,7 +297,34 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             try
             {
                 var info = new LegacyQuestMonsterKillInfo(packet);
-                _logger.LogInformation("LegacyQuestMonsterKillInfo: Result={Result}, QuestIndex={QuestIndex}", info.Result, info.QuestIndex);
+                byte questIndex = info.QuestIndex;
+                var required = GetRequiredKills(questIndex);
+                if (required.Length == 0)
+                {
+                    return Task.CompletedTask;
+                }
+
+                // Up to five pairs of monster number and kill count (4 bytes each) from offset 8; unused pairs are zero.
+                var span = packet.Span;
+                var kills = new Dictionary<int, int>();
+                for (int offset = 8; offset + 8 <= span.Length; offset += 8)
+                {
+                    int monster = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[offset..]);
+                    if (Array.Exists(required, r => r.Monster == monster))
+                    {
+                        kills[monster] = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[(offset + 4)..]);
+                    }
+                }
+
+                _monsterKills[questIndex] = kills;
+                _logger.LogInformation("LegacyQuestMonsterKillInfo: QuestIndex={QuestIndex}, Kills={Kills}", questIndex,
+                    string.Join(", ", kills.Select(k => $"{k.Key}:{k.Value}")));
+
+                // The dialog was shown before the counts arrived: show them in it.
+                var state = _characterState.GetLegacyQuestState(questIndex);
+                CheckAllRequirements(questIndex, _characterState, kills, out var blockReason);
+                var questData = BuildQuestData(questIndex, state, _characterState, blockReason, kills);
+                MuGame.ScheduleOnMainThread(() => QuestDialogControl.Instance.UpdateQuestData(questData));
             }
             catch (Exception ex)
             {
@@ -299,10 +334,26 @@ namespace Client.Main.Networking.PacketHandling.Handlers
             return Task.CompletedTask;
         }
 
-        private static QuestDialogControl.QuestData BuildQuestData(byte questIndex, LegacyQuestState state, CharacterState characterState, string blockReason)
+        private static QuestDialogControl.QuestData BuildQuestData(byte questIndex, LegacyQuestState state, CharacterState characterState, string blockReason, IReadOnlyDictionary<int, int> kills)
         {
             var requirements = new List<QuestDialogControl.QuestRequirement>();
             var requiredItems = new List<QuestDialogControl.QuestItem>();
+
+            // The progress of a taken stage first: the monsters to defeat ("?" until the server sent the counts).
+            if (state == LegacyQuestState.Active)
+            {
+                foreach (var (monster, count) in GetRequiredKills(questIndex))
+                {
+                    int? current = kills != null ? kills.GetValueOrDefault(monster) : null;
+                    requirements.Add(new QuestDialogControl.QuestRequirement
+                    {
+                        Label = $"Defeat {GetMonsterName(monster)}",
+                        CurrentValue = current.HasValue ? Math.Min(current.Value, count).ToString() : "?",
+                        RequiredValue = count.ToString(),
+                        IsMet = current >= count
+                    });
+                }
+            }
 
             if (TryGetRequirements(questIndex, out var minLevel, out var minZen, out var prerequisiteQuestIndex, out var prerequisiteState))
             {
@@ -603,7 +654,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
         /// For Inactive quests, only check prerequisites (level/zen/prerequisite quest), not items.
         /// For Active quests, also check required items.
         /// </summary>
-        private static bool CheckAllRequirements(byte questIndex, CharacterState characterState, out string blockReason)
+        private static bool CheckAllRequirements(byte questIndex, CharacterState characterState, IReadOnlyDictionary<int, int> kills, out string blockReason)
         {
             blockReason = null;
 
@@ -629,9 +680,41 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                         return false;
                     }
                 }
+
+                // Unknown counts (no LegacyQuestMonsterKillInfo yet) don't block: the server checks them anyway.
+                foreach (var (monster, count) in GetRequiredKills(questIndex))
+                {
+                    if (kills != null && kills.GetValueOrDefault(monster) < count)
+                    {
+                        blockReason = $"Defeat {GetMonsterName(monster)}: {kills.GetValueOrDefault(monster)}/{count}";
+                        return false;
+                    }
+                }
             }
 
             return true;
+        }
+
+        private IReadOnlyDictionary<int, int> GetKills(byte questIndex) =>
+            _monsterKills.TryGetValue(questIndex, out var kills) ? kills : null;
+
+        /// <summary>
+        /// Gets the monsters which a stage requires to defeat, as the server's quest definitions (Devin: stage 5 needs
+        /// 20 Balram, Death Spirit and Soram (Trainee Soldier) of the Barracks of Balgass, stage 6 the Dark Elf of the Refuge).
+        /// </summary>
+        private static (int Monster, int Count)[] GetRequiredKills(byte questIndex) => questIndex switch
+        {
+            5 => new[] { (409, 20), (410, 20), (411, 20) },
+            6 => new[] { (412, 1) },
+            _ => Array.Empty<(int, int)>()
+        };
+
+        /// <summary>The monster name without its variant, e.g. "Balram" for "Balram (Trainee Soldier)".</summary>
+        private static string GetMonsterName(int monster)
+        {
+            var name = NpcDatabase.GetNpcName((ushort)monster);
+            int variant = name.IndexOf(" (", StringComparison.Ordinal);
+            return variant > 0 ? name[..variant] : name;
         }
 
         private static string FormatState(LegacyQuestState state) => state switch
