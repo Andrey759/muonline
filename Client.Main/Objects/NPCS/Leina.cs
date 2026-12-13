@@ -8,7 +8,7 @@ namespace Client.Main.Objects.NPCS
     {
         public override async Task Load()
         {
-            Model = await BMDLoader.Instance.Prepare($"NPC/Karutan_Npc_Reina.bmd");
+            Model = await BMDLoader.Instance.Prepare($"NPC/rhea.bmd");
             await base.Load();
         }
         protected override void HandleClick()

@@ -220,7 +220,7 @@ namespace Client.Main.Data
             return Encoding.UTF8.GetString(buffer, offset, end);
         }
 
-        private static string BuildDisplayName(string rawName)
+        internal static string BuildDisplayName(string rawName)
         {
             if (string.IsNullOrWhiteSpace(rawName))
             {
@@ -228,11 +228,11 @@ namespace Client.Main.Data
             }
 
             var normalized = rawName.Replace('_', ' ');
-            normalized = InsertSpacesBeforeDigits(normalized);
+            normalized = InsertWordSpaces(normalized);
             return normalized.Trim();
         }
 
-        private static string InsertSpacesBeforeDigits(string value)
+        private static string InsertWordSpaces(string value)
         {
             if (string.IsNullOrEmpty(value))
             {
@@ -243,7 +243,9 @@ namespace Client.Main.Data
             var previous = '\0';
             foreach (var character in value)
             {
-                if (char.IsDigit(character) && previous != '\0' && char.IsLetter(previous))
+                // "Karutan1" -> "Karutan 1", "LorenMarket" -> "Loren Market".
+                if ((char.IsDigit(character) && char.IsLetter(previous))
+                    || (char.IsUpper(character) && char.IsLower(previous)))
                 {
                     builder.Append(' ');
                 }

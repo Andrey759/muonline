@@ -46,7 +46,7 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                 {
                     Index = index,
                     ServerMapName = name,
-                    DisplayName = name,
+                    DisplayName = MoveCommandDataManager.BuildDisplayName(name),
                     MapNumber = BinaryPrimitives.ReadUInt16LittleEndian(entry[2..]),
                     RequiredLevel = BinaryPrimitives.ReadUInt16LittleEndian(entry[4..]),
                     RequiredZen = (int)Math.Min(int.MaxValue, BinaryPrimitives.ReadUInt32LittleEndian(entry[8..])),

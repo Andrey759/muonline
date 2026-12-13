@@ -10,7 +10,7 @@ namespace Client.Main.Objects.NPCS
 
         public override async Task Load()
         {
-            Model = await BMDLoader.Instance.Prepare($"NPC/Karutan_Npc_Volvo.bmd");
+            Model = await BMDLoader.Instance.Prepare($"NPC/volvo.bmd");
             await base.Load();
         }
         protected override void HandleClick()
