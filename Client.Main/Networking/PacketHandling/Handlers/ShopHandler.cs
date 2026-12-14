@@ -264,6 +264,22 @@ namespace Client.Main.Networking.PacketHandling.Handlers
                         LahapJewelMixControl.Instance.ShowWindow();
                     });
                 }
+                else if (resp.Window == NpcWindowResponse.NpcWindow.JuliaWarpMarketServer)
+                {
+                    // The NPC dialog stays open until the answer: the server warps only while talking to Julia.
+                    const ushort lorenMarketMap = 79;
+                    bool inMarket = _characterState.MapId == lorenMarketMap;
+                    MuGame.ScheduleOnMainThread(() =>
+                    {
+                        var service = MuGame.Network?.GetCharacterService();
+                        RequestDialog.Show(
+                            inMarket ? "Return to Lorencia?" : "Go to the Loren Market?",
+                            onAccept: () => _ = service?.SendEnterMarketPlaceRequestAsync(),
+                            onReject: () => _ = service?.SendCloseNpcRequestAsync(),
+                            acceptText: "Warp",
+                            rejectText: "Cancel");
+                    });
+                }
                 else
                 {
                     // e.g. IllusionTemple, LugardDoppelgangerEntry, JerintGaionEvententry, SeedMaster,

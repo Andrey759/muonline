@@ -723,6 +723,14 @@ namespace Client.Main.Controls.UI.Game
                 {
                     ItemGridRenderHelper.DrawItemStackCount(sb, font, rect, item.Durability, Theme.TextGold, Alpha);
                 }
+
+                // The level as in the inventory: +15 wings, a pack of 10 jewels as +1.
+                if (ItemGridRenderHelper.ShowsLevelBadge(item))
+                {
+                    ItemGridRenderHelper.DrawItemLevelBadge(sb, pixel, font, rect, ItemGridRenderHelper.DisplayLevel(item),
+                        _ => ItemGridRenderHelper.LevelBadgeColor(item) * Alpha,
+                        new Color(0, 0, 0, 180) * Alpha);
+                }
             }
         }
 
@@ -1156,6 +1164,17 @@ namespace Client.Main.Controls.UI.Game
                 return personalName;
             }
 
+            // Server mixes which the packet library's mix type enum doesn't name.
+            if (mixId == 38)
+            {
+                return "Feather of Condor";
+            }
+
+            if (mixId == 39)
+            {
+                return "3rd Wings";
+            }
+
             string name = System.Enum.GetName(typeof(ChaosMachineMixRequest.ChaosMachineMixType), mixId);
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -1325,7 +1344,15 @@ namespace Client.Main.Controls.UI.Game
 
             if (!IsWildcard(src.LevelMin, src.LevelMax))
             {
-                if (src.LevelMin == src.LevelMax)
+                if (src.LevelMin == src.LevelMax
+                    && src.TypeMin == src.TypeMax
+                    && ItemDatabase.IsPackedJewel(src.TypeMin / 512, src.TypeMin % 512))
+                {
+                    // A pack has item level 0/1/2 for 10/20/30 jewels and is shown as +1/+2/+3 in the inventory.
+                    int display = src.LevelMin + 1;
+                    baseName = $"{baseName} +{display} ({display * 10} jewels)";
+                }
+                else if (src.LevelMin == src.LevelMax)
                 {
                     baseName = $"{baseName} +{src.LevelMin}";
                 }

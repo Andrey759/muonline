@@ -577,6 +577,21 @@ namespace Client.Main.Networking.Services
                 return 6;
             });
 
+        /// <summary>
+        /// Asks Market Union Member Julia for her warp (0xBF/0x17): from the Loren Market to Lorencia, from elsewhere
+        /// to the Loren Market. The server accepts it only while her dialog is open and ends the dialog with the warp.
+        /// </summary>
+        public Task<bool> SendEnterMarketPlaceRequestAsync()
+        {
+            _npcDialogOpen = false;
+            return SendSimplePacketAsync("enter market place request", () =>
+            {
+                var span = GetClearedPacketMemory(4).Span;
+                span[0] = 0xC1; span[1] = 4; span[2] = 0xBF; span[3] = 0x17;
+                return 4;
+            });
+        }
+
         /// <summary>Enters Chaos Castle with the ticket in the given inventory slot (0xAF/0x01).</summary>
         public Task<bool> SendChaosCastleEnterRequestAsync(byte castleLevel, byte ticketSlot)
             => SendSimplePacketAsync("chaos castle enter request", () =>
