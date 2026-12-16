@@ -15,7 +15,8 @@ namespace Client.Main.Objects.Monsters
 
         public override async Task Load()
         {
-            Model = await BMDLoader.Instance.Prepare($"Monster/Monster72.bmd");
+            // The model has no textures of its own: it wears the ones of the Blood Castle guard NPC.
+            Model = await BMDLoader.Instance.Prepare("Monster/Monster72.bmd", "NPC");
             await base.Load();
         }
     }
